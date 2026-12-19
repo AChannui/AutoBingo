@@ -194,6 +194,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "Cruise Bingo";
 				INFOPLIST_KEY_NSCameraUsageDescription = "Cruise Bingo uses the camera to read called numbers from the bingo screen.";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Cruise Bingo saves the photos you take in the app to your Photos library.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -222,6 +223,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "Cruise Bingo";
 				INFOPLIST_KEY_NSCameraUsageDescription = "Cruise Bingo uses the camera to read called numbers from the bingo screen.";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Cruise Bingo saves the photos you take in the app to your Photos library.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;

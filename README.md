@@ -22,6 +22,9 @@ caller's screen). The app marks every board, tells you how close each one is, an
 - **Near-win hints**: shows how many squares each board still needs and highlights them
   when it's close.
 - **Undo and history**: undo the last call or delete any call; the game saves automatically.
+- **Photos saved to your library**: every photo taken with the in-app camera is also saved,
+  whole and uncropped, to the Photos app, just like a Camera app photo (asks once for
+  add-only access).
 
 ## Requirements
 

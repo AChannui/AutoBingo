@@ -2,6 +2,7 @@ import SwiftUI
 import UIKit
 
 /// The system camera, wrapped for SwiftUI. Calls `onCapture` with the photo, then closes.
+/// Every photo taken here is also saved to the Photos library, like the Camera app does.
 struct CameraPicker: UIViewControllerRepresentable {
     let onCapture: (UIImage) -> Void
     @Environment(\.dismiss) private var dismiss
@@ -27,6 +28,7 @@ struct CameraPicker: UIViewControllerRepresentable {
             didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]
         ) {
             if let image = info[.originalImage] as? UIImage {
+                PhotoLibrarySaver.save(image, metadata: info[.mediaMetadata] as? [String: Any])
                 parent.onCapture(image)
             }
             parent.dismiss()
