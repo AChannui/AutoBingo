@@ -53,6 +53,10 @@ struct RuleDraft {
     var orientation: Orientation = .rotationsAndReflections
     var occurrenceKind: OccurrenceKind = .any
     var atLeastCount = 2
+    /// The rule these choices were loaded from (the game's, or a saved or library pattern). While the
+    /// pattern and count are unchanged, the rule keeps that name, so "Picture frame" doesn't turn
+    /// into "Custom pattern" just by opening this screen.
+    var sourceRule: WinningRule?
 
     var shape: PatternShape {
         switch kind {
@@ -65,6 +69,15 @@ struct RuleDraft {
     }
 
     var rule: WinningRule {
+        var rule = unnamedRule
+        if let sourceRule, sourceRule.pattern == rule.pattern, sourceRule.occurrence == rule.occurrence {
+            rule.name = sourceRule.name
+        }
+        return rule
+    }
+
+    /// The rule for the current choices, with a name made from them.
+    private var unnamedRule: WinningRule {
         let occurrence: Occurrence = switch occurrenceKind {
         case .any: .any
         case .atLeast: .atLeast(atLeastCount)
@@ -97,6 +110,7 @@ struct RuleDraft {
 
     /// Rebuild the editable choices from a saved rule.
     init(rule: WinningRule) {
+        sourceRule = rule
         switch rule.occurrence {
         case .any: occurrenceKind = .any
         case .atLeast(let n): occurrenceKind = .atLeast; atLeastCount = n
@@ -133,6 +147,9 @@ struct RuleSetupView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var draft = RuleDraft()
     @State private var freeCenter = true
+    @State private var showingSave = false
+    @State private var showingReplace = false
+    @State private var saveName = ""
 
     var body: some View {
         let rule = draft.rule
@@ -148,6 +165,11 @@ struct RuleSetupView: View {
                 }
 
                 Section("Pattern") {
+                    NavigationLink {
+                        PatternPickerView { picked in draft = RuleDraft(rule: picked) }
+                    } label: {
+                        Label("Saved and cruise patterns", systemImage: "bookmark")
+                    }
                     Picker("Pattern", selection: $draft.kind) {
                         ForEach(RuleDraft.Kind.allCases) { Text($0.title).tag($0) }
                     }
@@ -165,6 +187,8 @@ struct RuleSetupView: View {
                 Section {
                     summary(total: total, required: required)
                 }
+
+                saveSection(rule: rule, canSave: total > 0 && required <= total)
             }
             .navigationTitle("Winning rule")
             .navigationBarTitleDisplayMode(.inline)
@@ -185,7 +209,58 @@ struct RuleSetupView: View {
                 draft = RuleDraft(rule: store.game.rule)
                 freeCenter = store.game.freeCenter
             }
+            .alert("Save pattern", isPresented: $showingSave) {
+                TextField("Name", text: $saveName)
+                Button("Cancel", role: .cancel) {}
+                Button("Save") { trySave(rule) }
+                    .disabled(saveName.trimmingCharacters(in: .whitespaces).isEmpty)
+            } message: {
+                Text("Saved patterns stay on this phone for later games, under Saved and cruise patterns.")
+            }
+            .alert("Replace “\(saveName.trimmingCharacters(in: .whitespaces))”?", isPresented: $showingReplace) {
+                Button("Cancel", role: .cancel) {}
+                Button("Replace") { save(rule) }
+            } message: {
+                Text("You already have a saved pattern with this name. Saving replaces it with this one.")
+            }
         }
+    }
+
+    // MARK: Saving
+
+    private func saveSection(rule: WinningRule, canSave: Bool) -> some View {
+        Section {
+            if let saved = store.savedPatterns.pattern(matching: rule) {
+                Label("Saved as “\(saved.name)”", systemImage: "checkmark.circle")
+                    .foregroundStyle(.secondary)
+            }
+            Button("Save this pattern…", systemImage: "square.and.arrow.down") {
+                // Suggest the pattern's own name, unless it's only the generic "Custom pattern".
+                saveName = rule.name == RuleDraft.Kind.custom.title ? "" : rule.name
+                showingSave = true
+            }
+            .disabled(!canSave)
+        } footer: {
+            Text("Keep this rule to pick again in later games.")
+        }
+    }
+
+    /// Saves, or asks first if the name belongs to a different saved pattern.
+    private func trySave(_ rule: WinningRule) {
+        if let existing = store.savedPatterns.pattern(named: saveName),
+           existing.rule.pattern != rule.pattern || existing.rule.occurrence != rule.occurrence {
+            showingReplace = true
+        } else {
+            save(rule)
+        }
+    }
+
+    private func save(_ rule: WinningRule) {
+        var named = rule
+        named.name = saveName
+        let saved = store.savedPatterns.save(named)
+        // The game picks up the saved name when Done is tapped.
+        draft.sourceRule = saved.rule
     }
 
     // MARK: Sections

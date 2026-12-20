@@ -13,10 +13,27 @@ final class GameStore {
         didSet { save() }
     }
 
-    private let fileURL: URL
+    /// Patterns the person saved to reuse in later games. Kept in their own file, apart from the
+    /// game, so starting over or clearing the game never loses them.
+    var savedPatterns: SavedPatternList {
+        didSet { savePatterns() }
+    }
 
-    init(fileURL: URL = URL.documentsDirectory.appending(path: "current-game.json")) {
+    private let fileURL: URL
+    private let patternsURL: URL
+
+    init(
+        fileURL: URL = URL.documentsDirectory.appending(path: "current-game.json"),
+        patternsURL: URL = URL.documentsDirectory.appending(path: "saved-patterns.json")
+    ) {
         self.fileURL = fileURL
+        self.patternsURL = patternsURL
+        if let data = try? Data(contentsOf: patternsURL),
+           let saved = try? JSONDecoder().decode(SavedPatternList.self, from: data) {
+            savedPatterns = saved
+        } else {
+            savedPatterns = SavedPatternList()
+        }
         if let data = try? Data(contentsOf: fileURL),
            let saved = try? JSONDecoder().decode(BingoGame.self, from: data) {
             game = saved
@@ -145,6 +162,14 @@ final class GameStore {
             print("Couldn't save game: \(error)")
         }
     }
+
+    private func savePatterns() {
+        do {
+            try JSONEncoder().encode(savedPatterns).write(to: patternsURL, options: .atomic)
+        } catch {
+            print("Couldn't save patterns: \(error)")
+        }
+    }
 }
 
 /// One card read from a photo of a sheet, with its own piece of the photo.
@@ -161,7 +186,8 @@ struct CallFeedback: Equatable {
 extension GameStore {
     /// A store pre-filled with sample boards, for SwiftUI previews.
     static var preview: GameStore {
-        let store = GameStore(fileURL: URL.temporaryDirectory.appending(path: "preview-game.json"))
+        let store = GameStore(fileURL: URL.temporaryDirectory.appending(path: "preview-game.json"),
+                              patternsURL: URL.temporaryDirectory.appending(path: "preview-patterns.json"))
         var boards: [BingoBoard] = []
         for index in 0..<5 {
             var board = BingoBoard(name: "Board \(index + 1)")
@@ -172,6 +198,12 @@ extension GameStore {
         }
         store.game = BingoGame(boards: boards, activeBoardIDs: boards.prefix(3).map(\.id),
                                calls: [1, 16, 47, 61, 9, 22])
+        store.savedPatterns = SavedPatternList()
+        store.savedPatterns.save(WinningRule(
+            name: "Anchor",
+            pattern: .shape(PatternShape(rows: ["..X..", "..X..", "..X..", "X.X.X", ".XXX."]),
+                            placement: .exactlyAsDrawn, orientation: .fixed)
+        ))
         return store
     }
 }

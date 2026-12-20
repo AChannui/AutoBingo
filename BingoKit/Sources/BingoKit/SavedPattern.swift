@@ -60,10 +60,15 @@ public struct SavedPatternList: Codable, Hashable, Sendable {
         patterns.removeAll { $0.id == id }
     }
 
-    public mutating func rename(id: UUID, to name: String) {
+    /// Renames a saved pattern. Refuses an empty name or one another saved pattern already has,
+    /// so names stay unique and saving by name always finds the right one.
+    @discardableResult
+    public mutating func rename(id: UUID, to name: String) -> Bool {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, let index = patterns.firstIndex(where: { $0.id == id }) else { return }
+        guard !trimmed.isEmpty, let index = patterns.firstIndex(where: { $0.id == id }) else { return false }
+        if let other = pattern(named: trimmed), other.id != id { return false }
         patterns[index].rule.name = trimmed
+        return true
     }
 
     private static func key(_ name: String) -> String {
