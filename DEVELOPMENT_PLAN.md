@@ -83,7 +83,8 @@ reference photos, but the photos are personal and not in git, so it's skipped wi
       drop stray text → (if needed) retry after perspective-correcting the card → pre-fill the
       board editor, doubtful squares highlighted yellow, photo kept for side-by-side checking
 - [x] **Sheet photos**: one photo of 6 cards (two columns of 3) → find the cards → read each one
-      up close → check screen → 6 boards in 2 groups
+      up close → check screen (fix numbers or re-crop any card) → 6 boards in 2 groups.
+      Confirmed working on a real iPhone
 - [ ] **Phase 5 — Real-world testing** with sample photos from a cruise; tune OCR
 - [ ] **Later**: game history, saved custom patterns, faster "auto-apply" call mode
 
