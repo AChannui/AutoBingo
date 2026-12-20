@@ -1,0 +1,231 @@
+# AutoBingo (Cruise Bingo): project context and handoff
+
+Read this first if you're a new chat, agent or developer picking up the project. It says where
+everything is, how work gets done, what's finished and what's next.
+
+Last checked against the code: 2026-12-19, at commit `fa19c69` on `main`.
+
+Other docs: [README.md](README.md) (features and commands), [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md)
+(design decisions, how rules and sheet reading work) and
+[disney_cruise_bingo_project_plan.md](disney_cruise_bingo_project_plan.md) (the original requirements;
+section 8 below lists where the app differs on purpose).
+
+## 1. What this is
+
+An iPhone app for playing paper bingo on a cruise. You add your cards (by photo or typing), then enter
+each called number (typed, or from a photo of the caller's screen). The app marks every board, shows
+how close each one is and announces BINGO. Everything runs on the phone, with no server or account.
+
+- Swift and SwiftUI, iOS 17 or later, iPhone only, portrait only. Text recognition is Apple Vision.
+- The app's name on the phone is "Cruise Bingo". The project, scheme and target are `AutoBingo`.
+- There are no third-party dependencies.
+
+## 2. Where things live
+
+| What | Where |
+|---|---|
+| Repo on Alex's Mac | `~/PersonalProjects/AutoBingo` |
+| GitHub | https://github.com/AChannui/AutoBingo (**public**; don't commit anything private) |
+| Branch | `main`; all changes are made on feature branches |
+| Old branches | `multi-board-photo` and `board-library`, both fully merged, local only and safe to delete |
+| To-do / feature list | Claude doc, not in the repo: https://claude.ai/artifact/WTcqLxCxzKTzytLz3NDHma ("Cruise Bingo feature ideas and todo list"). Tick items there when they're done |
+| Test photos | `TestPhotos/` on the Mac only (12 photos). Git ignores them because they're large, personal and may contain location data |
+
+Expected uncommitted changes: `AutoBingo.xcodeproj/project.pbxproj` always shows as modified, because
+Alex's signing team is set there (see section 4).
+
+### Layout
+
+```
+AutoBingo.xcodeproj            Xcode project (new files under AutoBingo/ are picked up automatically)
+AutoBingo/                     the iPhone app
+├── AutoBingoApp.swift         entry point
+├── GameStore.swift            the one app-wide state object; saves after every change
+├── Support/                   helpers that aren't screens
+│   ├── BoardPhotoStore.swift    CroppedPhoto, and each board's photo saved on the phone
+│   ├── PhotoLibrarySaver.swift  saves camera photos to the Photos app
+│   ├── DemoLaunch.swift         debug-only launch switches used by dev.sh
+│   └── UIImage+Vision.swift     pixels and rotation for Vision
+└── Views/
+    ├── GameView                 main game screen
+    ├── CallEntryView, CallConfirmationView, CalledBoardReviewView, CallHistoryView
+    ├── BoardSetupView           Boards list, plus BoardEditorView and FullPhotoView
+    ├── BoardNumbersEditor       5×5 typing grid shared by the board editor and Fix screen
+    ├── BoardCardView, BoardGridView, GroupEditorView, RuleSetupView
+    ├── BulkScanButtons, PhotoCaptureButtons, CameraPicker, PhotoCropView
+    └── SheetReviewView, SheetCardFixView    "Check the cards" and "Fix" for a sheet of 6
+BingoKit/                      Swift package, runs and tests on a Mac
+├── Sources/BingoKit/            rules: Cell, BingoBoard, BoardGroup, PatternShape, WinningRule,
+│                                BingoEngine, BingoGame, CallParser
+├── Sources/BingoRecognition/    photo → numbers (see section 3)
+├── Sources/bingo-ocr/           command-line tool behind ./dev.sh ocr*
+└── Tests/                       BingoKitTests and BingoRecognitionTests
+dev.sh                         build, test, run and OCR commands
+```
+
+## 3. Architecture
+
+`BingoKit` holds the rules with no UI or camera code. `BingoRecognition` turns photos into numbers.
+The app shows screens and keeps one `GameStore`, which wraps a `BingoGame` value. Photos only ever
+produce numbers, which go through the same engine as typed input. Marks and wins are never stored:
+they're worked out from the boards, the calls and the rule, so undo and rule changes are always right.
+
+Recognition is split into a Vision step and a pure, testable step:
+
+| Photo of | Vision step | Pure step |
+|---|---|---|
+| The called number | `CallRecognizer` | `CallTextInterpreter` |
+| One card | `BoardRecognizer` | `BoardGridReader` |
+| A sheet of 6 paper cards | `SheetRecognizer` | `SheetReader`, then `BoardGridReader` |
+| The caller's full board | `CalledBoardRecognizer` | `CalledBoardReader.swift` (`CalledBoardLayout`, `CalledBoardClassifier`) |
+
+Saved on the phone, in the app's Documents folder: `current-game.json` (all boards, groups, calls and
+the rule) and `board-photos/` (one photo and crop per board).
+
+### How the sheet scan works
+
+- `SheetReader` drops small text, splits left from right by the order numbers must run in (B I N G O),
+  then finds the rows and the three cards on each side. It doesn't need the header or the word FREE.
+- `SheetRecognizer` reads the whole photo, then each card again close up. If squares are still empty it
+  tries halves, bands, single rows and single columns. The number seen most often wins, and squares
+  where readings disagree are marked for checking.
+- `SheetRecognizer.readOneCard` is the rescan used by the Fix screen. `BoardReading.fillingGaps` keeps
+  the earlier number, marked for checking, where a rescan finds nothing.
+- Known weak spot: Vision sometimes skips a lone single digit, usually in the B column.
+
+## 4. Build, test and run
+
+Use `dev.sh` from the repo root. Last checked with Xcode 27.2.
+
+| Command | What it does |
+|---|---|
+| `./dev.sh test` | All tests. 85 pass: 39 rules, 46 recognition (about 35 seconds for recognition) |
+| `./dev.sh build` / `run` | Build, or build and launch, in the simulator (iPhone 16 Pro unless `SIM_NAME` is set) |
+| `./dev.sh screenshot [out.png]` | Save a picture of the simulator |
+| `./dev.sh photos` | Add `TestPhotos/` to the simulator's Photos |
+| `./dev.sh ocr` / `ocr-board` / `ocr-sheet` / `ocr-called <photo>` | Print what the app would read from a photo |
+| `./dev.sh demo-call` / `demo-board` / `demo-bulk` / `demo-sheet <photo>` | Open the app on that photo and take a screenshot. `FIX=1,0 ./dev.sh demo-sheet …` also opens Fix for one card (side 0–1, position 0–2) |
+
+- The tests in `SheetPhotoTests` need four of the test photos (`IMG_2347`, `IMG_2348`, `IMG_3840`,
+  `IMG_3841`) and are skipped without them.
+- To run the two test targets side by side, build once with `swift build --build-tests` in `BingoKit`,
+  then use `swift test --skip-build --filter BingoKitTests` and `--filter BingoRecognitionTests`.
+- Running several OCR processes at once made Vision fail one time. Run `bingo-ocr` one at a time.
+- The app has no UI tests. Screens are checked with the `demo-*` commands and by Alex on the phone.
+
+### Installing on Alex's iPhone
+
+1. Open `AutoBingo.xcodeproj` in Xcode, choose the AutoBingo scheme and the iPhone, and press Run (⌘R).
+2. Signing is automatic with Alex's team. `DEVELOPMENT_TEAM` is set in `project.pbxproj` on this Mac
+   and is left uncommitted on purpose. **Never commit that line**: stage files by name, not `git add -A`.
+3. The bundle ID is `com.example.AutoBingo`. Changing it makes a separate app with none of the
+   saved boards.
+4. The signing profile lasts 7 days, as with a free Apple ID. After that the app won't open until it's
+   run from Xcode again. Installing over the top normally keeps the boards; deleting the app loses
+   them. The profile on the Mac now expires 2026-12-26.
+
+## 5. Patterns and conventions
+
+**Where code goes**
+- Rules and anything that can be plain logic go in `BingoKit`, with tests. App helpers go in
+  `AutoBingo/Support`. Roughly one main view per file in `Views`.
+- New photo features keep the split between a Vision `…Recognizer` and a pure `…Reader` or `…Interpreter`.
+
+**Data**
+- Model types are values: `Codable` (if saved), `Hashable`, `Sendable`. Derive, don't store.
+- Saved games must keep loading. Decode new saved fields with `decodeIfPresent` and a default, and add
+  a test with the old format.
+- Default names are "Board N" and "Group N", from `nextBoardName()` and `nextGroupName()`.
+- Newly scanned boards are saved but not put in play.
+
+**App**
+- One `GameStore`, passed with `.environment`. Previews use `GameStore.preview`.
+- Text recognition runs off the main thread, and bulk scans run one after another.
+- Never trust OCR blindly: calls are confirmed, doubtful squares are yellow, and each board keeps its
+  photo so it can be re-cropped and rescanned.
+- Text in the app is plain and friendly. Show numbers with `BingoColumn.label(for:)` ("G-54").
+
+**Working style**
+- Doc comments explain why, in plain English.
+- Everything should be checkable from `dev.sh`, with a `bingo-ocr` mode and a `DemoLaunch` switch for
+  new photo features.
+- Run `./dev.sh test` before and after a change. After a feature, update `README.md`,
+  `DEVELOPMENT_PLAN.md`, this file and the to-do doc.
+
+## 6. How work is usually done
+
+1. Alex asks for something in a Claude chat or project. Cloud chats can read and edit a copy of the
+   code, but can't build the app. Building, testing, committing and pushing happen on the Mac.
+2. Work on a branch off `main`, run the tests and look at the screens in the simulator.
+3. Alex builds that branch to the iPhone and tries it.
+4. **Ask Alex before committing or pushing.** Merge to `main` and push only once Alex says it works.
+
+Git details:
+- Commit author: `AChannui <124748461+AChannui@users.noreply.github.com>`.
+- Agents haven't been given permission to delete files here. If a git command leaves a `.lock` file in
+  `.git`, and no git command is running, move it into `.git/stale-locks/` instead of deleting it.
+- Tapping through the simulator needs Alex to approve access on the Mac. If there's no answer, use the
+  `demo-*` screenshots and say what wasn't tested.
+
+## 7. Current status
+
+Phases 1 to 4 and sheet scanning are done and on `main`.
+
+| Feature | Key files |
+|---|---|
+| Any number of boards, in or out of play, with groups and bulk delete | `BingoGame`, `BoardGroup`, `BoardSetupView`, `GroupEditorView` |
+| Winning rules: lines, columns, shapes, custom drawing, "at least N" | `WinningRule`, `PatternShape`, `BingoEngine`, `RuleSetupView` |
+| Calls: typing, duplicate check, undo, history for this game | `CallParser`, `CallEntryView`, `CallHistoryView` |
+| Call from a photo, always confirmed | `CallRecognizer`, `CallConfirmationView` |
+| Replace all calls from a photo of the caller's board | `CalledBoardRecognizer`, `CalledBoardReviewView` |
+| Scan one card, or many one after another | `BoardRecognizer`, `BulkScanButtons`, `BoardEditorView` |
+| Scan sheet of 6 | `SheetReader`, `SheetRecognizer`, `SheetReviewView`, `SheetCardFixView` |
+| Camera photos also saved to the Photos app | `PhotoLibrarySaver`, `CameraPicker` |
+| Highlight the squares needed when a board is close | `BingoEngine`, `BoardCardView` |
+
+**Scan sheet of 6:** one photo of paper cards, two columns of 3, becomes 6 boards in 2 groups. Each
+column of 3 is a group, decided by position and not color. "Check the cards" shows each card beside
+its photo, where you can type over numbers, or adjust the crop and rescan one card, before saving.
+Cards already saved start unticked. All 24 cards in the 4 reference photos read correctly, and Alex
+confirmed it works on the phone. Cards on a bingo tablet's screen aren't supported, because they're cut
+off and many games hide numbers. (Photos of the caller's board on a tablet do work.)
+
+## 8. Decisions that differ from the original requirements
+
+- Any number of boards, not three.
+- The current game is saved as JSON on the phone. History of past games is deferred.
+- The T shape is 3 across plus a 2-square stem (5 squares).
+- Rotations and reflections are on by default for shapes.
+- Overlapping placements each count separately.
+- Every call is confirmed before it's applied.
+
+## 9. What's next
+
+The to-do doc has the full list; this is its "Now" section, less what's finished:
+- Run the OCR commands on all 12 test photos, write down the misses, fix them and turn the photos into
+  regression tests. Done so far for the 4 sheet photos only.
+- Handle glare, dim light and angled shots of the stage screen.
+- Keep the screen awake during a game.
+- Play a full practice game on the iPhone.
+- Add an app icon (the icon set is empty).
+
+After that: auto-apply for confident calls, saved custom patterns and game history.
+
+Known gap: `DEVELOPMENT_PLAN.md` covers sheet scanning, but its phase list doesn't mention board groups,
+caller's-board photos or saving photos to the Photos app. `README.md` covers all of them.
+
+## 10. Open questions for Alex
+
+- Do cruise rules ever require placements that don't overlap for "at least N"? Today overlapping ones count.
+- Should a confident photo of the caller's board apply without the review step?
+- The GitHub repo is public, but the to-do doc suggests a private one. Is public intended?
+
+## 11. Session log
+
+Newest first. Add a line when you finish a piece of work.
+
+- **2026-12-19**: Expanded this file so a new agent can start cold, and checked it against the repo.
+- **2026-12-19**: Added "Scan sheet of 6" with the "Check the cards" and Fix screens. Tested by Alex on
+  the phone, merged and pushed (`36f93fd`, `66fdb23`, `fa19c69`).
+- **2026-12-19**: Camera photos are also saved to the Photos app (`a10bd22`).
+- **2026-12-19**: Created this handoff file.
