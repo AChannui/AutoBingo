@@ -51,7 +51,7 @@ struct BoardNumbersEditor: View {
             )
             .padding(.horizontal, 4)
             RoundedRectangle(cornerRadius: 8)
-                .strokeBorder(hasProblem ? Color.orange : .clear, lineWidth: 2)
+                .strokeBorder(hasProblem ? Color.warning : .clear, lineWidth: 2)
                 .allowsHitTesting(false)
         }
         .aspectRatio(1, contentMode: .fit)
@@ -81,12 +81,12 @@ struct BoardIssueList: View {
         let issues = board.issues
         if issues.isEmpty {
             Label("Looks good", systemImage: "checkmark.circle.fill")
-                .foregroundStyle(.green)
+                .foregroundStyle(.success)
         } else {
             VStack(alignment: .leading, spacing: 6) {
                 ForEach(issues, id: \.self) { issue in
                     Label(issue.message, systemImage: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(.warning)
                         .font(.subheadline)
                 }
             }

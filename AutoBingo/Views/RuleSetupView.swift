@@ -279,11 +279,11 @@ struct RuleSetupView: View {
         if total == 0 {
             Label("Nothing to match yet — choose at least one column, corner or square.",
                   systemImage: "exclamationmark.triangle")
-                .foregroundStyle(.orange)
+                .foregroundStyle(.warning)
         } else if required > total {
             Label("Needs \(required) but only \(total) placement\(total == 1 ? " is" : "s are") possible.",
                   systemImage: "exclamationmark.triangle")
-                .foregroundStyle(.orange)
+                .foregroundStyle(.warning)
         } else {
             Text("\(total) possible placement\(total == 1 ? "" : "s") on a card · need \(required) to win")
                 .foregroundStyle(.secondary)
@@ -315,7 +315,14 @@ struct PatternEditorGrid: View {
     }
 }
 
-#Preview {
+#Preview("Light") {
     RuleSetupView()
         .environment(GameStore.preview)
+        .preferredColorScheme(.light)
+}
+
+#Preview("Dark") {
+    RuleSetupView()
+        .environment(GameStore.preview)
+        .preferredColorScheme(.dark)
 }

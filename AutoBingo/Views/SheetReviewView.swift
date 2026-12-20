@@ -208,7 +208,7 @@ struct SheetReviewView: View {
                 Text(name).font(.subheadline.weight(.semibold))
                 Label("Not read. Crop to this card, or type it in.", systemImage: "exclamationmark.triangle")
                     .font(.caption)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(.warning)
                 fixButton("Crop or type", card)
             }
         }
@@ -231,12 +231,12 @@ struct SheetReviewView: View {
         if let saved = savedBoard(for: card) {
             Label("Already saved as \(saved.name)", systemImage: "doc.on.doc")
                 .font(.caption)
-                .foregroundStyle(.orange)
+                .foregroundStyle(.warning)
         }
         if empty > 0 {
             Label("\(empty) empty square\(empty == 1 ? "" : "s")", systemImage: "eye")
                 .font(.caption)
-                .foregroundStyle(.orange)
+                .foregroundStyle(.warning)
         }
     }
 

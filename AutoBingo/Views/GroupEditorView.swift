@@ -121,7 +121,7 @@ struct GroupEditorView: View {
                 if store.game.isActive(board.id) {
                     Image(systemName: "play.fill")
                         .font(.caption)
-                        .foregroundStyle(.green)
+                        .foregroundStyle(.success)
                         .accessibilityLabel("Playing")
                 }
                 Spacer()

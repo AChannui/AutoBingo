@@ -250,7 +250,7 @@ struct BoardSetupView: View {
                 Button("Play", systemImage: "play.fill") {
                     withAnimation { store.game.setActive(true, boardID: board.id) }
                 }
-                .tint(.green)
+                .tint(.success)
             }
         }
         .swipeActions {
@@ -276,7 +276,7 @@ struct BoardSetupView: View {
                         Button("Play", systemImage: "play.fill") {
                             withAnimation { store.game.playGroup(id: group.id) }
                         }
-                        .tint(.green)
+                        .tint(.success)
                     }
                 }
                 .swipeActions {
@@ -329,7 +329,7 @@ private struct GroupRow: View {
             if state == .playing {
                 Label("Playing", systemImage: "play.fill")
                     .font(.subheadline)
-                    .foregroundStyle(.green)
+                    .foregroundStyle(.success)
             } else if showsPlayButton {
                 Button("Play") { withAnimation { store.game.playGroup(id: group.id) } }
                     .buttonStyle(.bordered)
@@ -363,11 +363,11 @@ struct BoardStatusLabel: View {
             Text("Empty").foregroundStyle(.secondary)
         } else if board.isReadyToPlay {
             Label("Ready", systemImage: "checkmark.circle.fill")
-                .foregroundStyle(.green)
+                .foregroundStyle(.success)
         } else {
             let count = board.issues.count
             Label("\(count) issue\(count == 1 ? "" : "s")", systemImage: "exclamationmark.triangle.fill")
-                .foregroundStyle(.orange)
+                .foregroundStyle(.warning)
         }
     }
 }
@@ -496,7 +496,7 @@ struct BoardEditorView: View {
                         if !uncertainCells.isEmpty {
                             Label("Check the yellow squares", systemImage: "eye")
                                 .font(.subheadline)
-                                .foregroundStyle(.orange)
+                                .foregroundStyle(.warning)
                         }
                         Button("Adjust crop & rescan", systemImage: "crop") {
                             recropping = scannedPhoto
@@ -587,7 +587,14 @@ struct FullPhotoView: View {
     }
 }
 
-#Preview {
+#Preview("Light") {
     BoardSetupView()
         .environment(GameStore.preview)
+        .preferredColorScheme(.light)
+}
+
+#Preview("Dark") {
+    BoardSetupView()
+        .environment(GameStore.preview)
+        .preferredColorScheme(.dark)
 }

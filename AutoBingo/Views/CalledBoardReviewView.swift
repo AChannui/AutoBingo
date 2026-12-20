@@ -33,20 +33,20 @@ struct CalledBoardReviewView: View {
             if let shown = reading.shownCount {
                 if shown == selection.count {
                     Label("Matches the screen's count of \(shown)", systemImage: "checkmark.circle")
-                        .foregroundStyle(.green)
+                        .foregroundStyle(.success)
                 } else {
                     Label("The screen says \(shown) called — check the board below", systemImage: "exclamationmark.triangle")
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(.warning)
                 }
             }
             if !reading.isClear {
                 Label("Lit and unlit numbers were hard to tell apart in this photo. Please check every number, or retake it closer.",
                       systemImage: "eye")
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(.warning)
             } else if !flagged.isEmpty {
                 Label("Not sure about \(flagged.count == 1 ? "1 number" : "\(flagged.count) numbers") — outlined in orange",
                       systemImage: "eye")
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(.warning)
             }
         }
         .font(.subheadline)
@@ -92,14 +92,14 @@ struct CalledBoardReviewView: View {
                 .foregroundStyle(isCalled ? Color.white : Color.secondary)
                 .overlay {
                     if isFlagged {
-                        RoundedRectangle(cornerRadius: 7).strokeBorder(.orange, lineWidth: 2.5)
+                        RoundedRectangle(cornerRadius: 7).strokeBorder(.warning, lineWidth: 2.5)
                     }
                 }
                 .overlay(alignment: .topTrailing) {
                     if changed {
                         // A dot on numbers this photo will add or remove.
                         Circle()
-                            .fill(isCalled ? Color.green : Color.red)
+                            .fill(isCalled ? Color.success : Color.red)
                             .frame(width: 7, height: 7)
                             .padding(3)
                     }
@@ -115,7 +115,7 @@ struct CalledBoardReviewView: View {
         HStack(spacing: 14) {
             Label("Tap a number to fix it", systemImage: "hand.tap")
             Spacer()
-            legendDot(.green, "new")
+            legendDot(.success, "new")
             legendDot(.red, "removed")
         }
         .font(.caption)
