@@ -71,7 +71,7 @@ struct CallConfirmationView: View {
                         .font(.subheadline)
                     case .failed(let message):
                         Label(message, systemImage: "exclamationmark.triangle")
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(.warning)
                         manualEntry
                     }
                 }
@@ -110,7 +110,7 @@ struct CallConfirmationView: View {
         if candidates.isEmpty {
             Label("Couldn't find a bingo number in this photo. Try adjusting the crop, type it below, or cancel and retake.",
                   systemImage: "questionmark.circle")
-                .foregroundStyle(.orange)
+                .foregroundStyle(.warning)
         }
 
         VStack(spacing: 4) {
@@ -120,7 +120,7 @@ struct CallConfirmationView: View {
             if let top = candidates.first, parsed == top.number, isUncertain(candidates) {
                 Label("Not sure — please check against the screen", systemImage: "eye")
                     .font(.subheadline)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(.warning)
             }
         }
 
@@ -222,7 +222,7 @@ struct CallConfirmationView: View {
             if alreadyCalled, let parsed {
                 Label("\(BingoColumn.label(for: parsed)) was already called", systemImage: "exclamationmark.triangle")
                     .font(.subheadline)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(.warning)
             }
             Button {
                 if let parsed {

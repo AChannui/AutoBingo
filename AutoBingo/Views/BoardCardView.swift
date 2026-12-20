@@ -35,7 +35,7 @@ struct BoardCardView: View {
         )
         .overlay(
             RoundedRectangle(cornerRadius: 16)
-                .strokeBorder(progress.isWinner ? Color.green : .clear, lineWidth: 3)
+                .strokeBorder(progress.isWinner ? Color.success : .clear, lineWidth: 3)
         )
     }
 
@@ -43,17 +43,17 @@ struct BoardCardView: View {
     private var status: some View {
         if board.isEmpty {
             Label("Not set up", systemImage: "exclamationmark.circle")
-                .foregroundStyle(.orange)
+                .foregroundStyle(.warning)
         } else if progress.isWinner {
             Label("BINGO!", systemImage: "star.fill")
                 .font(.headline)
-                .foregroundStyle(.green)
+                .foregroundStyle(.success)
         } else if progress.requiredPlacements > progress.totalPlacements {
             Text("Rule can't be met")
                 .foregroundStyle(.secondary)
         } else {
             Text(progress.cellsAway == 1 ? "1 to go" : "\(progress.cellsAway) to go")
-                .foregroundStyle(progress.cellsAway <= 1 ? .orange : .secondary)
+                .foregroundStyle(progress.cellsAway <= 1 ? Color.warning : Color.secondary)
                 .fontWeight(progress.cellsAway <= 1 ? .bold : .regular)
         }
     }

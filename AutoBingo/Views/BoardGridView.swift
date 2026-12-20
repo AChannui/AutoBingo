@@ -50,7 +50,7 @@ struct PlayCellView: View {
                 .fill(background)
             if isNeeded && !isMarked {
                 RoundedRectangle(cornerRadius: 8)
-                    .strokeBorder(Color.orange, style: StrokeStyle(lineWidth: 2, dash: [4, 3]))
+                    .strokeBorder(Color.warning, style: StrokeStyle(lineWidth: 2, dash: [4, 3]))
             }
             if isLastCall {
                 RoundedRectangle(cornerRadius: 8)
@@ -73,7 +73,7 @@ struct PlayCellView: View {
     }
 
     private var background: Color {
-        if isWinning { return .green }
+        if isWinning { return .successFill }
         if isMarked { return .accentColor }
         return Color(.secondarySystemFill)
     }

@@ -149,13 +149,20 @@ struct GameView: View {
             .foregroundStyle(.white)
             .frame(maxWidth: .infinity)
             .padding()
-            .background(RoundedRectangle(cornerRadius: 16).fill(Color.green))
+            .background(RoundedRectangle(cornerRadius: 16).fill(.successFill))
             .transition(.scale.combined(with: .opacity))
         }
     }
 }
 
-#Preview {
+#Preview("Light") {
     GameView()
         .environment(GameStore.preview)
+        .preferredColorScheme(.light)
+}
+
+#Preview("Dark") {
+    GameView()
+        .environment(GameStore.preview)
+        .preferredColorScheme(.dark)
 }

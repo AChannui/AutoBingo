@@ -41,11 +41,11 @@ struct CallEntryView: View {
             if let feedback = store.callFeedback {
                 Label(feedback.message, systemImage: feedback.isWarning ? "exclamationmark.triangle" : "checkmark.circle")
                     .font(.subheadline)
-                    .foregroundStyle(feedback.isWarning ? .orange : .secondary)
+                    .foregroundStyle(feedback.isWarning ? Color.warning : Color.secondary)
             } else if alreadyCalled, let parsed {
                 Label("\(BingoColumn.label(for: parsed)) was already called", systemImage: "exclamationmark.triangle")
                     .font(.subheadline)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(.warning)
             } else if !text.isEmpty && parsed == nil {
                 Text("Enter a number from 1 to 75")
                     .font(.subheadline)
