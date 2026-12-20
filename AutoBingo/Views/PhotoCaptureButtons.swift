@@ -23,9 +23,16 @@ struct PhotoCaptureButtons: View {
                 Button {
                     showingCamera = true
                 } label: {
-                    Label(cameraTitle, systemImage: "camera.fill")
-                        .font(.headline)
-                        .frame(maxWidth: .infinity)
+                    // Inside a List the icon picks up the row tint (the accent color), which matches
+                    // the button fill and hides it, so set it to white like the text.
+                    Label {
+                        Text(cameraTitle)
+                    } icon: {
+                        Image(systemName: "camera.fill")
+                            .foregroundStyle(.white)
+                    }
+                    .font(.headline)
+                    .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.large)
