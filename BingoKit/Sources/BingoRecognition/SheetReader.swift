@@ -104,19 +104,35 @@ public enum SheetReader {
         return merged.sorted { $0.timesSeen > $1.timesSeen }.map(\.token)
     }
 
-    /// Strips of the photo one row tall, for each row that still has empty squares: a lone digit
-    /// is harder for text recognition than a whole row with nothing above or below it.
+    /// Ways to cut a strip around an empty square: along its row or its column, reaching this
+    /// far (in squares) either side of the middle.
+    enum Strip {
+        case row(Double), column(Double)
+    }
+
+    /// Strips of the photo through the squares that are still empty: a lone digit is easier for
+    /// text recognition in a single line of numbers with nothing on either side.
     /// Empty if the card's grid couldn't be worked out.
-    static func rowsWithEmptySquares(_ tokens: [NumberToken], reading: BoardReading) -> [PhotoArea] {
+    static func strips(_ strip: Strip, throughEmptySquaresOf reading: BoardReading, tokens: [NumberToken]) -> [PhotoArea] {
         guard let model = GridModel.fit(anchors: BoardGridReader.anchors(in: tokens)) else { return [] }
-        let rows = Set(Cell.all.filter { !$0.isCenter && reading.numbers[$0.index] == nil }.map(\.row))
-        return rows.sorted().map { row in
-            let corners = [-SheetReaderSettings.margin, 4 + SheetReaderSettings.margin].flatMap { column in
-                [Double(row) - 0.5, Double(row) + 0.5].map { model.photoPosition(column: column, row: $0) }
+        let empty = Cell.all.filter { !$0.isCenter && reading.numbers[$0.index] == nil }
+        let margin = SheetReaderSettings.margin
+        switch strip {
+        case .row(let reach):
+            return Set(empty.map(\.row)).sorted().map {
+                model.photoArea(columns: (-margin, 4 + margin), rows: (Double($0) - reach, Double($0) + reach))
             }
-            let xs = corners.map(\.x), ys = corners.map(\.y)
-            return PhotoArea(minX: max(0, xs.min()!), minY: max(0, ys.min()!), maxX: min(1, xs.max()!), maxY: min(1, ys.max()!))
+        case .column(let reach):
+            return Set(empty.map(\.column)).sorted().map {
+                model.photoArea(columns: (Double($0) - reach, Double($0) + reach), rows: (-margin, 4 + margin))
+            }
         }
+    }
+
+    /// Where the card is in a photo of just one card, or nil if its grid couldn't be worked out.
+    static func cardArea(_ tokens: [NumberToken]) -> PhotoArea? {
+        let margin = SheetReaderSettings.margin
+        return GridModel.fit(anchors: BoardGridReader.anchors(in: tokens))?.photoArea(columns: (-margin, 4 + margin), rows: (-margin, 4 + margin))
     }
 
     // MARK: Step 1 — small text
@@ -331,6 +347,17 @@ public enum SheetReader {
         }
         func clamp(_ value: Double) -> Double { min(1, max(0, value)) }
         return PhotoArea(minX: clamp(xs.min()!), minY: clamp(ys.min()!), maxX: clamp(xs.max()!), maxY: clamp(ys.max()!))
+    }
+}
+
+private extension GridModel {
+    /// The upright rectangle around this range of columns and rows.
+    func photoArea(columns: (Double, Double), rows: (Double, Double)) -> PhotoArea {
+        let corners = [columns.0, columns.1].flatMap { column in
+            [rows.0, rows.1].map { photoPosition(column: column, row: $0) }
+        }
+        let xs = corners.map(\.x), ys = corners.map(\.y)
+        return PhotoArea(minX: max(0, xs.min()!), minY: max(0, ys.min()!), maxX: min(1, xs.max()!), maxY: min(1, ys.max()!))
     }
 }
 

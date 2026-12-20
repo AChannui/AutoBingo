@@ -1,5 +1,6 @@
 import BingoKit
 import CoreGraphics
+import CoreImage
 import Foundation
 import ImageIO
 import Testing
@@ -172,16 +173,43 @@ struct SheetPhotoTests {
                    "TestPhotos aren't on this computer"),
           arguments: printed.keys.sorted())
     func everyCardIsRead(name: String) throws {
-        let source = try #require(CGImageSourceCreateWithURL(Self.url(name) as CFURL, nil))
-        let image = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
-        let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
-        let orientation = (properties?[kCGImagePropertyOrientation] as? UInt32).flatMap(CGImagePropertyOrientation.init) ?? .up
-
-        let cards = try SheetRecognizer.read(image, orientation: orientation)
+        let image = try Self.uprightPhoto(name)
+        let cards = try SheetRecognizer.read(image)
         #expect(cards.map(\.slot) == SheetSlot.all)
         for (card, expected) in zip(cards, Self.printed[name]!) {
             #expect(card.isRead)
             #expect(card.reading.numbers == expected.flatMap { $0 }, "\(name), side \(card.slot.side), card \(card.slot.position)")
         }
+    }
+
+    /// Rescanning one card of the sheet from a looser crop, as "Adjust crop & rescan" does.
+    @Test(.enabled(if: printed.keys.allSatisfy { FileManager.default.fileExists(atPath: url($0).path) },
+                   "TestPhotos aren't on this computer"),
+          arguments: printed.keys.sorted())
+    func eachCardCanBeRescannedAlone(name: String) throws {
+        let image = try Self.uprightPhoto(name)
+        for (card, expected) in zip(try SheetRecognizer.read(image), Self.printed[name]!) {
+            let area = try #require(card.area)
+            let width = Double(image.width), height = Double(image.height)
+            let crop = CGRect(x: area.minX * width, y: area.minY * height, width: area.width * width, height: area.height * height)
+                .insetBy(dx: -0.04 * area.width * width, dy: -0.04 * area.height * height)
+            let piece = try #require(image.cropping(to: crop))
+            let reading = try SheetRecognizer.readOneCard(piece)
+            let differing = Cell.all.filter { reading.numbers[$0.index] != expected.flatMap { $0 }[$0.index] }
+            let wrong = differing.filter { reading.numbers[$0.index] != nil }
+            // Text recognition can still miss a lone digit in one crop. A blank is easy to spot
+            // and fill in; a wrong number isn't, so none are allowed.
+            #expect(wrong.isEmpty, "\(name), side \(card.slot.side), card \(card.slot.position)")
+            #expect(differing.count <= 1, "\(name), side \(card.slot.side), card \(card.slot.position)")
+        }
+    }
+
+    static func uprightPhoto(_ name: String) throws -> CGImage {
+        let source = try #require(CGImageSourceCreateWithURL(url(name) as CFURL, nil))
+        let image = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
+        let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
+        let orientation = (properties?[kCGImagePropertyOrientation] as? UInt32).flatMap(CGImagePropertyOrientation.init) ?? .up
+        return try #require(BoardRecognizer.uprightImage(image, orientation: orientation, context: CIContext(),
+                                                         maxDimension: .greatestFiniteMagnitude))
     }
 }

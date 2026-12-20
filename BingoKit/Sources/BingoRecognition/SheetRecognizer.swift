@@ -44,6 +44,31 @@ public enum SheetRecognizer {
         }
     }
 
+    /// Reads a photo of one card, looking as hard as `read` does for each card of a sheet. Used to
+    /// rescan one card after its crop was adjusted.
+    public static func readOneCard(_ image: CGImage, orientation: CGImagePropertyOrientation = .up) throws -> BoardReading {
+        let context = CIContext()
+        guard let upright = BoardRecognizer.uprightImage(image, orientation: orientation, context: context) else {
+            return .empty
+        }
+        let plain = try BoardRecognizer.read(upright)
+        if plain.quality >= 24 && plain.uncertainCells.isEmpty { return plain }
+
+        let tokens = try BoardRecognizer.tokens(in: upright)
+        let area = SheetReader.cardArea(tokens) ?? PhotoArea(minX: 0, minY: 0, maxX: 1, maxY: 1)
+        let close = readCard(SheetCardTokens(slot: SheetSlot(side: 0, position: 0), tokens: tokens, area: area), in: upright)
+        return close.quality >= plain.quality ? close : plain
+    }
+
+    /// Same as `readOneCard`, but off the main thread so the UI stays responsive.
+    public static func recognizeOneCard(_ image: CGImage, orientation: CGImagePropertyOrientation = .up) async throws -> BoardReading {
+        try await withCheckedThrowingContinuation { continuation in
+            DispatchQueue.global(qos: .userInitiated).async {
+                continuation.resume(with: Result { try readOneCard(image, orientation: orientation) })
+            }
+        }
+    }
+
     /// Parts of a card to look at, as top and bottom fractions of its area. Text recognition
     /// sometimes skips a number or a whole row, and usually finds it in a differently cut
     /// picture, so cards with empty squares are read again in closer and closer pieces.
@@ -68,12 +93,19 @@ public enum SheetRecognizer {
             if reading.quality >= 24 { return reading }
         }
 
-        // Still a few empty squares: look at just those rows, one at a time.
-        for area in SheetReader.rowsWithEmptySquares(SheetReader.combine(looks, cardArea: card.area), reading: reading) {
-            looks.append(tokens(in: area, of: photo))
+        // Still a few empty squares: look at just the rows and columns they're in.
+        for strip in strips {
+            let soFar = SheetReader.combine(looks, cardArea: card.area)
+            for area in SheetReader.strips(strip, throughEmptySquaresOf: reading, tokens: soFar) {
+                looks.append(tokens(in: area, of: photo))
+            }
+            reading = BoardGridReader.read(SheetReader.combine(looks, cardArea: card.area))
+            if reading.quality >= 24 { break }
         }
-        return BoardGridReader.read(SheetReader.combine(looks, cardArea: card.area))
+        return reading
     }
+
+    private static let strips: [SheetReader.Strip] = [.row(0.5), .column(0.5), .row(0.6), .column(0.65)]
 
     /// The numbers in one part of the photo, in whole-photo positions. A look that fails just
     /// finds nothing, so the other looks still count.

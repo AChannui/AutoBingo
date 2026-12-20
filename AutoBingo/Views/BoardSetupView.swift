@@ -393,15 +393,7 @@ struct BoardEditorView: View {
     }
     @State private var numbersBeforeScan: [Int?]?
 
-    /// Bingo cards are easiest to type column by column (B 1–15, then I 16–30, …).
-    private let entryOrder: [Cell] = (0..<Cell.gridSize).flatMap { column in
-        (0..<Cell.gridSize).map { row in Cell(row, column) }
-    }
-
     var body: some View {
-        let issues = board.issues
-        let problemCells = Set(issues.flatMap(\.cells))
-
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 TextField("Board name", text: $board.name)
@@ -415,28 +407,19 @@ struct BoardEditorView: View {
 
                 scanSection
 
-                FiveByFiveGrid(spacing: 6) { cell in
-                    numberField(for: cell,
-                                hasProblem: problemCells.contains(cell),
-                                isUncertain: uncertainCells.contains(cell))
-                }
+                BoardNumbersEditor(
+                    board: $board,
+                    uncertainCells: Binding(get: { uncertainCells }, set: { uncertainCells = $0 }),
+                    focus: $focusedCell
+                )
                 .disabled(isScanning)
                 .opacity(isScanning ? 0.4 : 1)
 
                 if board.isEmpty {
                     Text("Scan the card above, or tap a square to type. Leave the center blank if it's a FREE space.")
                         .foregroundStyle(.secondary)
-                } else if issues.isEmpty {
-                    Label("Looks good", systemImage: "checkmark.circle.fill")
-                        .foregroundStyle(.green)
                 } else {
-                    VStack(alignment: .leading, spacing: 6) {
-                        ForEach(issues, id: \.self) { issue in
-                            Label(issue.message, systemImage: "exclamationmark.triangle.fill")
-                                .foregroundStyle(.orange)
-                                .font(.subheadline)
-                        }
-                    }
+                    BoardIssueList(board: board)
                 }
             }
             .padding()
@@ -447,11 +430,6 @@ struct BoardEditorView: View {
             ToolbarItem(placement: .primaryAction) {
                 Button("Clear", role: .destructive) { confirmingClear = true }
                     .disabled(board.isEmpty)
-            }
-            ToolbarItemGroup(placement: .keyboard) {
-                Spacer()
-                Button("Next") { moveFocus() }
-                Button("Done") { focusedCell = nil }
             }
         }
         .confirmationDialog("Clear all numbers on \(board.name)?", isPresented: $confirmingClear, titleVisibility: .visible) {
@@ -571,92 +549,6 @@ struct BoardEditorView: View {
                 scanMessage = "Scanning failed: \(error.localizedDescription)"
             }
         }
-    }
-
-    // MARK: Typing
-
-    private func numberField(for cell: Cell, hasProblem: Bool, isUncertain: Bool) -> some View {
-        ZStack {
-            // The text field only responds to taps on its line of text, so the square
-            // behind it focuses the field when tapped anywhere else.
-            RoundedRectangle(cornerRadius: 8)
-                .fill(background(for: cell, isUncertain: isUncertain))
-                .contentShape(RoundedRectangle(cornerRadius: 8))
-                .onTapGesture { focusedCell = cell }
-            DigitsField(
-                placeholder: cell.isCenter ? "FREE" : "",
-                number: $board[cell],
-                focus: $focusedCell,
-                cell: cell,
-                onEdit: { digitCount in
-                    uncertainCells.remove(cell)   // the person has looked at this square now
-                    // Jump to the next square once two digits are typed (use "Next" after 1–9).
-                    if digitCount == 2 { moveFocus() }
-                }
-            )
-            .padding(.horizontal, 4)
-            RoundedRectangle(cornerRadius: 8)
-                .strokeBorder(hasProblem ? Color.orange : .clear, lineWidth: 2)
-                .allowsHitTesting(false)
-        }
-        .aspectRatio(1, contentMode: .fit)
-    }
-
-    private func background(for cell: Cell, isUncertain: Bool) -> Color {
-        if focusedCell == cell { return Color.accentColor.opacity(0.15) }
-        if isUncertain { return Color.yellow.opacity(0.45) }
-        return Color(.secondarySystemFill)
-    }
-
-    private func moveFocus() {
-        guard let current = focusedCell, let index = entryOrder.firstIndex(of: current) else {
-            focusedCell = entryOrder.first
-            return
-        }
-        let nextIndex = entryOrder.index(after: index)
-        focusedCell = nextIndex < entryOrder.endIndex ? entryOrder[nextIndex] : nil
-    }
-}
-
-/// One square's text field. Accepts at most two digits: anything else (letters from a
-/// hardware keyboard, pasted text) is stripped out of the field as soon as it appears.
-private struct DigitsField: View {
-    let placeholder: String
-    @Binding var number: Int?
-    var focus: FocusState<Cell?>.Binding
-    let cell: Cell
-    /// Called after the person changes the number, with how many digits are now in the square.
-    let onEdit: (Int) -> Void
-
-    @State private var text = ""
-
-    var body: some View {
-        TextField(placeholder, text: $text)
-            .keyboardType(.numberPad)
-            .autocorrectionDisabled()
-            .multilineTextAlignment(.center)
-            .font(.title3.monospacedDigit().weight(.semibold))
-            .focused(focus, equals: cell)
-            .onAppear { text = Self.display(number) }
-            // The board changed from outside (scan, undo, clear): show the new number.
-            .onChange(of: number) { _, newNumber in
-                if Int(text) != newNumber { text = Self.display(newNumber) }
-            }
-            .onChange(of: text) { _, newText in
-                let digits = String(newText.filter(\.isASCII).filter(\.isNumber).prefix(2))
-                if digits != newText {
-                    text = digits   // runs this handler again with the cleaned text
-                    return
-                }
-                let value = Int(digits)
-                guard value != number else { return }
-                number = value
-                if focus.wrappedValue == cell { onEdit(digits.count) }
-            }
-    }
-
-    private static func display(_ number: Int?) -> String {
-        number.map(String.init) ?? ""
     }
 }
 

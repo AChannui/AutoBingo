@@ -61,11 +61,13 @@ text recognition around it.
 3. On each side, find the rows of numbers and the three cards. The header text and "FREE" aren't
    needed, and the two sides don't have to line up.
 4. Cut each card out of the full-size photo and read it again. If squares are still empty, read
-   halves, then smaller bands, then single rows. All the readings are combined: the number seen
+   halves, then smaller bands, then single rows and columns. All the readings are combined: the number seen
    most often wins, and squares where readings disagree are marked for checking.
 
 Cards are grouped by column, not by color: each column of 3 is one group. A card with fewer than
-12 readable numbers is shown as "Not read". `SheetPhotoTests` checks every number on the 4
+12 readable numbers is shown as "Not read". Any card can be fixed before adding (`SheetCardFixView`):
+type over numbers, or adjust the crop and rescan just that card. A rescan keeps the earlier number,
+marked for checking, in squares it can't read. `SheetPhotoTests` checks every number on the 4
 reference photos, but the photos are personal and not in git, so it's skipped without them.
 
 ## Phases

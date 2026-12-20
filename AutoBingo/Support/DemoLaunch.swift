@@ -1,3 +1,4 @@
+import BingoRecognition
 import UIKit
 
 /// Debug-only launch switches so the photo flows can be checked from the command line
@@ -25,6 +26,16 @@ enum DemoLaunch {
 
     /// `-demoSheetImage /path.jpg` — read this photo of a sheet of 6 and open "Check the cards".
     static var sheetImage: UIImage? { image(forKey: "demoSheetImage") }
+
+    /// `-demoSheetFix "1,0"` — with `-demoSheetImage`, also open "Fix" for that card
+    /// (side 0–1, then position 0–2).
+    static var sheetCardToFix: SheetSlot? {
+        #if DEBUG
+        let parts = UserDefaults.standard.string(forKey: "demoSheetFix")?.split(separator: ",").compactMap { Int($0) } ?? []
+        if parts.count == 2 { return SheetSlot(side: parts[0], position: parts[1]) }
+        #endif
+        return nil
+    }
 
     private static var usedSheetImage = false
 

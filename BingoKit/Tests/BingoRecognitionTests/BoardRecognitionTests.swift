@@ -104,6 +104,22 @@ struct GridReaderTests {
         #expect(NumberToken.value(from: "99") == nil)
     }
 
+    @Test func rescanKeepsEarlierNumbersWhereItFoundNone() {
+        let earlier = BoardReading(numbers: sampleNumbers, uncertainCells: [Cell(1, 1)])
+        var rescan = earlier
+        rescan.uncertainCells = []
+        rescan.numbers[Cell(2, 0).index] = nil
+        rescan.numbers[Cell(0, 4).index] = 75
+        var expected = sampleNumbers
+        expected[Cell(0, 4).index] = 75   // the rescan wins where it read something
+        #expect(rescan.fillingGaps(from: earlier) == BoardReading(numbers: expected, uncertainCells: [Cell(2, 0)]))
+
+        // Earlier numbers one row off: not the same card layout, so nothing is borrowed.
+        let shifted = BoardReading(numbers: Array(sampleNumbers[5...] + sampleNumbers[..<5]), uncertainCells: [])
+        #expect(rescan.fillingGaps(from: shifted) == rescan)
+        #expect(rescan.fillingGaps(from: .empty) == rescan)
+    }
+
     @Test func noTokensGivesEmptyReading() {
         #expect(BoardGridReader.read([]) == .empty)
     }

@@ -149,8 +149,8 @@ final class GameStore {
 
 /// One card read from a photo of a sheet, with its own piece of the photo.
 struct ScannedCard {
-    let reading: BoardReading
-    let photo: CroppedPhoto
+    var reading: BoardReading
+    var photo: CroppedPhoto
 }
 
 struct CallFeedback: Equatable {

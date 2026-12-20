@@ -61,6 +61,23 @@ public struct BoardReading: Hashable, Sendable {
     }
 }
 
+extension BoardReading {
+    /// A rescan of a card, with squares it left empty filled from what the card had before and
+    /// marked for checking. Only if most numbers match: otherwise the earlier numbers were
+    /// probably in the wrong squares (or from another card) and aren't worth keeping.
+    public func fillingGaps(from earlier: BoardReading) -> BoardReading {
+        let matching = Cell.all.filter { numbers[$0.index] != nil && numbers[$0.index] == earlier.numbers[$0.index] }.count
+        guard matching * 2 > filledCount else { return self }
+        var result = self
+        for cell in Cell.all where !cell.isCenter && numbers[cell.index] == nil {
+            guard let number = earlier.numbers[cell.index] else { continue }
+            result.numbers[cell.index] = number
+            result.uncertainCells.insert(cell)
+        }
+        return result
+    }
+}
+
 public enum BoardGridReaderSettings {
     /// How far (in squares) a number may sit from a square's center and still count as in it.
     public static let snapTolerance = 0.4
