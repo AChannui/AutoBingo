@@ -8,12 +8,14 @@
 #   ./dev.sh photos                Add TestPhotos/* to the simulator's Photos (skips ones already there)
 #   ./dev.sh ocr photo.jpg ...     Show what the app would read from photos of the bingo screen
 #   ./dev.sh ocr-board card.jpg    Show the 5×5 numbers the app would read from a card photo
+#   ./dev.sh ocr-sheet sheet.jpg   Show the 6 cards the app would read from one photo of a sheet
 #   ./dev.sh ocr-called screen.jpg Show which numbers are lit on a photo of the caller's board
 #                                  (OVERLAY=out.png also saves the photo with each number's box drawn)
 #   ./dev.sh demo-call photo.jpg   Launch the app straight into "Confirm call" for that photo,
 #                                  then save a screenshot (debug builds only)
 #   ./dev.sh demo-board card.jpg   Launch the app, scan that card photo into Board 1, screenshot
 #   ./dev.sh demo-bulk a.jpg b.jpg  Launch the app, add a board for each card photo at once, screenshot
+#   ./dev.sh demo-sheet sheet.jpg  Launch the app's "Check the cards" screen for a sheet of 6, screenshot
 #
 # Pick a different simulator with SIM_NAME, e.g.  SIM_NAME="iPhone 17" ./dev.sh run
 
@@ -123,6 +125,13 @@ case "${1:-}" in
         for f in "$@"; do files+=("$(absolute "$f")"); done
         (cd BingoKit && swift run -c release --quiet bingo-ocr --board "${files[@]}")
         ;;
+    ocr-sheet)
+        shift
+        [[ $# -gt 0 ]] || { echo "Usage: ./dev.sh ocr-sheet sheet.jpg [more.jpg ...]"; exit 1; }
+        files=()
+        for f in "$@"; do files+=("$(absolute "$f")"); done
+        (cd BingoKit && swift run -c release --quiet bingo-ocr --sheet "${files[@]}")
+        ;;
     ocr-called)
         shift
         [[ $# -gt 0 ]] || { echo "Usage: ./dev.sh ocr-called screen.jpg [more.jpg ...]"; exit 1; }
@@ -151,6 +160,15 @@ case "${1:-}" in
         sleep 8
         screenshot demo-bulk.png
         ;;
+    demo-sheet)
+        [[ $# -ge 2 ]] || { echo "Usage: ./dev.sh demo-sheet sheet.jpg [out.png]"; exit 1; }
+        photo=$(absolute "$2")
+        build
+        boot_and_install
+        xcrun simctl launch "$(sim_id)" "$APP_ID" -demoSheetImage "$photo" >/dev/null
+        sleep 15
+        screenshot "${3:-demo-sheet.png}"
+        ;;
     demo-call)
         [[ $# -ge 2 ]] || { echo "Usage: ./dev.sh demo-call photo.jpg [out.png]"; exit 1; }
         photo=$(absolute "$2")
@@ -161,7 +179,7 @@ case "${1:-}" in
         screenshot "${3:-demo-call.png}"
         ;;
     *)
-        sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'
+        sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'
         exit 1
         ;;
 esac

@@ -51,6 +51,23 @@ A board wins when enough placements are fully marked. Marks are never stored —
 are worked out from the board numbers + called numbers + free-center setting, so undoing
 a call or changing the rule mid-game is always correct.
 
+## How reading a sheet of 6 cards works
+
+`SheetReader` (pure logic) decides which card each number belongs to; `SheetRecognizer` does the
+text recognition around it.
+
+1. Read the whole photo and drop small numbers (tablets in the background, serial numbers).
+2. Split left from right where B I N G O order, worked out from the numbers' values, fits both sides best.
+3. On each side, find the rows of numbers and the three cards. The header text and "FREE" aren't
+   needed, and the two sides don't have to line up.
+4. Cut each card out of the full-size photo and read it again. If squares are still empty, read
+   halves, then smaller bands, then single rows. All the readings are combined: the number seen
+   most often wins, and squares where readings disagree are marked for checking.
+
+Cards are grouped by column, not by color: each column of 3 is one group. A card with fewer than
+12 readable numbers is shown as "Not read". `SheetPhotoTests` checks every number on the 4
+reference photos, but the photos are personal and not in git, so it's skipped without them.
+
 ## Phases
 
 - [x] **Phase 1 — Engine + tests**: board model/validation, shapes, rules, marking, win checks
@@ -63,6 +80,8 @@ a call or changing the rule mid-game is always correct.
       fit the grid using the fact that each number's value tells its column → place all numbers,
       drop stray text → (if needed) retry after perspective-correcting the card → pre-fill the
       board editor, doubtful squares highlighted yellow, photo kept for side-by-side checking
+- [x] **Sheet photos**: one photo of 6 cards (two columns of 3) → find the cards → read each one
+      up close → check screen → 6 boards in 2 groups
 - [ ] **Phase 5 — Real-world testing** with sample photos from a cruise; tune OCR
 - [ ] **Later**: game history, saved custom patterns, faster "auto-apply" call mode
 
@@ -76,6 +95,8 @@ Everything works from the command line (handy over SSH):
 ./dev.sh screenshot shot.png   # see what the simulator shows
 ./dev.sh ocr photo.jpg         # what called number would the app read from this screen photo?
 ./dev.sh ocr-board card.jpg    # what 5×5 numbers would the app read from this card photo?
+./dev.sh ocr-sheet sheet.jpg   # what 6 cards would the app read from this photo of a sheet?
+./dev.sh demo-sheet sheet.jpg  # open the app's "Check the cards" screen with that photo + screenshot
 ./dev.sh demo-call photo.jpg   # open the app's "Confirm call" screen with that photo + screenshot
 ./dev.sh demo-board card.jpg   # scan that card into Board 1 in the app + screenshot
 ```

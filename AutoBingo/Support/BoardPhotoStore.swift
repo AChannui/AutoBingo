@@ -16,6 +16,19 @@ struct CroppedPhoto {
         self.crop = crop
         self.image = crop == Self.fullFrame ? original : original.cropped(toFraction: crop)
     }
+
+    /// One card cut out of a photo of several. Keeps some of the photo around the card so the crop
+    /// can still be widened later, without saving the whole photo again for every card.
+    init(cardAt area: CGRect, in sheet: UIImage) {
+        let surroundings = area.insetBy(dx: -area.width * 0.25, dy: -area.height * 0.25).intersection(Self.fullFrame)
+        self.init(
+            original: sheet.cropped(toFraction: surroundings),
+            crop: CGRect(x: (area.minX - surroundings.minX) / surroundings.width,
+                         y: (area.minY - surroundings.minY) / surroundings.height,
+                         width: area.width / surroundings.width,
+                         height: area.height / surroundings.height)
+        )
+    }
 }
 
 /// Keeps the last photo scanned into each board on the phone (one per board), so it can be

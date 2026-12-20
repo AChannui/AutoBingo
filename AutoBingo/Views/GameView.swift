@@ -76,7 +76,9 @@ struct GameView: View {
             .sheet(isPresented: $showingBoards) { BoardSetupView() }
             .sheet(isPresented: $showingHistory) { CallHistoryView() }
             .task {
-                if DemoLaunch.boardImage != nil || !DemoLaunch.bulkBoardImages.isEmpty { showingBoards = true }
+                if DemoLaunch.boardImage != nil || DemoLaunch.sheetImage != nil || !DemoLaunch.bulkBoardImages.isEmpty {
+                    showingBoards = true
+                }
             }
             .confirmationDialog("Start a new game?", isPresented: $confirmingNewGame, titleVisibility: .visible) {
                 Button("New game, keep these boards") {

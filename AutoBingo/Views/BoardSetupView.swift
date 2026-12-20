@@ -16,6 +16,8 @@ struct BoardSetupView: View {
     @State private var path: [BoardsRoute] = []
     @State private var boardToDelete: BingoBoard?
     @State private var groupToDelete: BoardGroup?
+    /// A photo of a sheet of cards, being read and checked before its boards are added.
+    @State private var sheetPhoto: CroppedPhoto?
 
     // Select mode, for deleting many boards and groups at once.
     @State private var editMode: EditMode = .inactive
@@ -46,6 +48,18 @@ struct BoardSetupView: View {
                             .listRowBackground(Color.clear)
                     } footer: {
                         Text("Scan cards one after another, or pick several photos at once. New boards are saved here — tap the circle (or swipe right) to play one.")
+                    }
+
+                    Section {
+                        PhotoCaptureButtons(
+                            cameraTitle: "Scan sheet of 6",
+                            libraryTitle: "Choose a sheet photo",
+                            onPhoto: { sheetPhoto = $0 }
+                        )
+                        .listRowInsets(EdgeInsets())
+                        .listRowBackground(Color.clear)
+                    } footer: {
+                        Text("One photo of 6 cards, 3 on the left and 3 on the right. Each column of 3 becomes a group.")
                     }
                 }
 
@@ -90,6 +104,7 @@ struct BoardSetupView: View {
             .navigationTitle(isSelecting ? (selection.isEmpty ? "Select" : "\(selection.count) selected") : "Boards")
             .environment(\.editMode, $editMode)
             .onChange(of: editMode) { _, mode in if !mode.isEditing { selection = [] } }
+            .sheet(item: $sheetPhoto) { SheetReviewView(photo: $0) }
             .navigationDestination(for: BoardsRoute.self) { route in
                 switch route {
                 case .board(let id):
@@ -174,6 +189,7 @@ struct BoardSetupView: View {
                 BoardPhotoStore.removePhotos(except: store.game.boards.map(\.id))
                 let demoPhotos = DemoLaunch.takeBulkBoardImages()
                 if !demoPhotos.isEmpty { store.addBoards(from: demoPhotos.map { CroppedPhoto(original: $0) }) }
+                if let image = DemoLaunch.takeSheetImage() { sheetPhoto = CroppedPhoto(original: image) }
                 if DemoLaunch.shouldOpenDemoBoard() {
                     if store.game.boards.isEmpty { store.game.addBoard(BingoBoard(name: "Board 1"), active: true) }
                     if let first = store.game.boards.first { path = [.board(first.id)] }

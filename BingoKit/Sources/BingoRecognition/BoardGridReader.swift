@@ -14,12 +14,16 @@ public struct NumberToken: Hashable, Sendable {
     /// Center of the text, 0–1 from the TOP edge of the photo.
     public var y: Double
     public var confidence: Double
+    /// Height of the text as a fraction of the photo's height, or nil if unknown. A sheet of
+    /// cards uses it to tell the cards' big numbers from small print and other screens.
+    public var height: Double?
 
-    public init(value: TokenValue, x: Double, y: Double, confidence: Double = 1) {
+    public init(value: TokenValue, x: Double, y: Double, confidence: Double = 1, height: Double? = nil) {
         self.value = value
         self.x = x
         self.y = y
         self.confidence = confidence
+        self.height = height
     }
 
     /// Interprets one word of OCR text: "54" → 54, "S4" → 54, "FREE" → free, "BINGO" → nil.
@@ -206,6 +210,11 @@ struct GridModel {
         return GridModel(a: a, b: b)
     }
 
+    /// Where a (column, row) is in the photo.
+    func photoPosition(column: Double, row: Double) -> (x: Double, y: Double) {
+        (a.0 + a.1 * column + a.2 * row, b.0 + b.1 * column + b.2 * row)
+    }
+
     /// Fractional (column, row) for a photo position, or nil if the grid is degenerate.
     func gridPosition(x: Double, y: Double) -> (column: Double, row: Double)? {
         let det = a.1 * b.2 - a.2 * b.1
@@ -224,7 +233,13 @@ struct GridModel {
                 m[i][3] += v[i] * t
             }
         }
-        // Gaussian elimination with partial pivoting.
+        return solve(m)
+    }
+
+    /// Solves three equations in three unknowns (each row: three factors, then the result)
+    /// by Gaussian elimination with partial pivoting.
+    static func solve(_ equations: [[Double]]) -> (Double, Double, Double)? {
+        var m = equations
         for col in 0..<3 {
             guard let pivot = (col..<3).max(by: { abs(m[$0][col]) < abs(m[$1][col]) }),
                   abs(m[pivot][col]) > 1e-12 else { return nil }

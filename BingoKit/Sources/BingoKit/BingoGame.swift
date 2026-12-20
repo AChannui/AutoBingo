@@ -149,6 +149,13 @@ public struct BingoGame: Codable, Hashable, Sendable {
         boards.removeAll { $0.id == id }
     }
 
+    /// The saved board with exactly these numbers, if this card was already added.
+    /// An empty card never matches.
+    public func board(withNumbers numbers: [Int?]) -> BingoBoard? {
+        guard numbers.contains(where: { $0 != nil }) else { return nil }
+        return boards.first { $0.numbers == numbers }
+    }
+
     /// "Board N", one past the highest such number already used, so names stay unique.
     public func nextBoardName() -> String {
         let used = boards.compactMap { board -> Int? in
@@ -166,6 +173,23 @@ public struct BingoGame: Codable, Hashable, Sendable {
         let group = BoardGroup(name: name, boardIDs: boardIDs)
         groups.append(group)
         return group.id
+    }
+
+    /// Saves several sets of cards, each set as a new group with default names ("Board N",
+    /// "Group N"). Empty sets are skipped. The boards are saved but not in play.
+    /// Returns each card's new board ID, in the same arrangement as `sets`.
+    @discardableResult
+    public mutating func addGroupedBoards(_ sets: [[[Int?]]]) -> [[UUID]] {
+        sets.map { cards in
+            guard !cards.isEmpty else { return [] }
+            let ids = cards.map { numbers in
+                let board = BingoBoard(name: nextBoardName(), numbers: numbers)
+                addBoard(board)
+                return board.id
+            }
+            addGroup(name: nextGroupName(), boardIDs: ids)
+            return ids
+        }
     }
 
     public mutating func removeGroup(id: UUID) {

@@ -102,6 +102,16 @@ final class GameStore {
         }
     }
 
+    /// Saves the cards picked from a photo of a sheet: one board per card, and one new group for
+    /// each column of cards. Like other scanned boards, they're saved but not in play.
+    func addSheet(_ columns: [[ScannedCard]]) {
+        let boardIDs = game.addGroupedBoards(columns.map { $0.map(\.reading.numbers) })
+        for (id, card) in zip(boardIDs.joined(), columns.joined()) {
+            if !card.reading.uncertainCells.isEmpty { uncertainCells[id] = card.reading.uncertainCells }
+            BoardPhotoStore.save(card.photo, for: id)
+        }
+    }
+
     private var lastScan: Task<Void, Never>?
 
     private func read(_ photo: CroppedPhoto, into boardID: UUID) async {
@@ -135,6 +145,12 @@ final class GameStore {
             print("Couldn't save game: \(error)")
         }
     }
+}
+
+/// One card read from a photo of a sheet, with its own piece of the photo.
+struct ScannedCard {
+    let reading: BoardReading
+    let photo: CroppedPhoto
 }
 
 struct CallFeedback: Equatable {

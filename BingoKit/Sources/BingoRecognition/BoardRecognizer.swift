@@ -51,21 +51,32 @@ public enum BoardRecognizer {
             // ask for the box of each word separately.
             for word in string.split(whereSeparator: \.isWhitespace) {
                 guard let value = NumberToken.value(from: String(word)) else { continue }
-                let box = (try? candidate.boundingBox(for: word.startIndex..<word.endIndex))?.boundingBox
-                    ?? observation.boundingBox
+                let quad: VNRectangleObservation = (try? candidate.boundingBox(for: word.startIndex..<word.endIndex))
+                    ?? observation
+                let box = quad.boundingBox
                 result.append(NumberToken(
                     value: value,
                     x: Double(box.midX),
                     y: 1 - Double(box.midY),   // Vision measures from the bottom
-                    confidence: Double(candidate.confidence)
+                    confidence: Double(candidate.confidence),
+                    height: textHeight(of: quad, in: image)
                 ))
             }
         }
         return result
     }
 
+    /// Length of the text's left edge as a fraction of the image height. Unlike the bounding box's
+    /// height, this doesn't grow when the text is tilted.
+    private static func textHeight(of quad: VNRectangleObservation, in image: CGImage) -> Double {
+        let dx = (quad.topLeft.x - quad.bottomLeft.x) * CGFloat(image.width)
+        let dy = (quad.topLeft.y - quad.bottomLeft.y) * CGFloat(image.height)
+        return Double(hypot(dx, dy)) / Double(image.height)
+    }
+
     /// Applies the photo's orientation flag and shrinks large photos.
-    static func uprightImage(_ image: CGImage, orientation: CGImagePropertyOrientation, context: CIContext) -> CGImage? {
+    static func uprightImage(_ image: CGImage, orientation: CGImagePropertyOrientation, context: CIContext,
+                             maxDimension: CGFloat = maxDimension) -> CGImage? {
         var ciImage = CIImage(cgImage: image).oriented(orientation)
         let longSide = max(ciImage.extent.width, ciImage.extent.height)
         if longSide > maxDimension {

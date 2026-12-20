@@ -12,6 +12,9 @@ caller's screen). The app marks every board, tells you how close each one is, an
 - **Any number of boards**: save boards, group them, and choose which are in play.
 - **Board photos**: read all 25 numbers from a photo of a card using Apple Vision. Squares
   the app isn't sure about are highlighted so you can check them against the photo.
+- **Sheet photos**: one photo of 6 cards (two columns of 3) becomes 6 boards in 2 groups, one
+  group per column. You check the cards before they're added, and cards you already saved are
+  pointed out.
 - **Call photos**: read the called number from a photo of the bingo screen, with a
   confirmation step before it's applied.
 - **Caller's board photos**: read every lit number from a photo of the caller's full board
@@ -55,10 +58,12 @@ with `SIM_NAME`, e.g. `SIM_NAME="iPhone 17" ./dev.sh run`.
 | `./dev.sh photos` | Add `TestPhotos/*` to the simulator's Photos (skips ones already there) |
 | `./dev.sh ocr photo.jpg ...` | Show which called number the app reads from a screen photo |
 | `./dev.sh ocr-board card.jpg` | Show the 5×5 numbers the app reads from a card photo |
+| `./dev.sh ocr-sheet sheet.jpg` | Show the 6 cards the app reads from one photo of a sheet |
 | `./dev.sh ocr-called screen.jpg` | Show which numbers are lit on a photo of the caller's board (`OVERLAY=out.png` saves the boxes drawn on the photo) |
 | `./dev.sh demo-call photo.jpg` | Launch straight into "Confirm call" for that photo and screenshot it |
 | `./dev.sh demo-board card.jpg` | Launch, scan that card into Board 1, and screenshot it |
 | `./dev.sh demo-bulk a.jpg b.jpg` | Launch, add a board for each card photo, and screenshot it |
+| `./dev.sh demo-sheet sheet.jpg` | Launch, read that sheet of 6 cards, and screenshot the "Check the cards" screen |
 
 The `demo-*` commands use debug-only launch arguments and do nothing in release builds.
 

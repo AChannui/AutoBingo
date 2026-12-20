@@ -2,9 +2,10 @@
 //
 //   swift run bingo-ocr screen.jpg            what called number is on this bingo screen?
 //   swift run bingo-ocr --board card.jpg      what 5×5 numbers are on this card?
+//   swift run bingo-ocr --sheet sheet.jpg     what's on each card of a sheet of 6 (2 columns of 3)?
 //   swift run bingo-ocr --called screen.jpg   which numbers are lit on the caller's board?
 //
-// (Or use ./dev.sh ocr / ocr-board / ocr-called from the project folder.)
+// (Or use ./dev.sh ocr / ocr-board / ocr-sheet / ocr-called from the project folder.)
 
 import BingoKit
 import BingoRecognition
@@ -14,11 +15,12 @@ import ImageIO
 
 var arguments = Array(CommandLine.arguments.dropFirst())
 let boardMode = arguments.contains("--board")
+let sheetMode = arguments.contains("--sheet")
 let calledMode = arguments.contains("--called")
-arguments.removeAll { $0 == "--board" || $0 == "--called" }
+arguments.removeAll { ["--board", "--sheet", "--called"].contains($0) }
 
 if arguments.isEmpty {
-    print("Usage: bingo-ocr [--board | --called] <image> [image ...]")
+    print("Usage: bingo-ocr [--board | --sheet | --called] <image> [image ...]")
     exit(1)
 }
 
@@ -55,7 +57,18 @@ func readCall(_ image: CGImage, _ orientation: CGImagePropertyOrientation) throw
 }
 
 func readBoard(_ image: CGImage, _ orientation: CGImagePropertyOrientation) throws {
-    let reading = try BoardRecognizer.read(image, orientation: orientation)
+    printReading(try BoardRecognizer.read(image, orientation: orientation))
+}
+
+func readSheet(_ image: CGImage, _ orientation: CGImagePropertyOrientation) throws {
+    for card in try SheetRecognizer.read(image, orientation: orientation) {
+        let side = card.slot.side == 0 ? "Left" : "Right"
+        print("   -- \(side) column, card \(card.slot.position + 1)\(card.isRead ? "" : ": NOT READ")")
+        if card.reading.filledCount > 0 { printReading(card.reading) }
+    }
+}
+
+func printReading(_ reading: BoardReading) {
     print("   Read \(reading.filledCount) numbers (\(reading.quality) in the right column). [brackets] = please check")
     print("      B     I     N     G     O")
     for row in 0..<5 {
@@ -145,6 +158,8 @@ for path in arguments {
     do {
         if boardMode {
             try readBoard(image, orientation)
+        } else if sheetMode {
+            try readSheet(image, orientation)
         } else if calledMode {
             try readCalledBoard(image, orientation)
         } else {

@@ -23,6 +23,18 @@ enum DemoLaunch {
         return []
     }
 
+    /// `-demoSheetImage /path.jpg` — read this photo of a sheet of 6 and open "Check the cards".
+    static var sheetImage: UIImage? { image(forKey: "demoSheetImage") }
+
+    private static var usedSheetImage = false
+
+    /// Hands out the demo sheet photo once.
+    static func takeSheetImage() -> UIImage? {
+        guard !usedSheetImage, let image = sheetImage else { return nil }
+        usedSheetImage = true
+        return image
+    }
+
     private static var usedBoardImage = false
     private static var usedBulkImages = false
 

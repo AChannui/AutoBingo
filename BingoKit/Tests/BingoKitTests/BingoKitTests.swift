@@ -167,6 +167,27 @@ struct MarkingTests {
 struct GroupTests {
     let a = sampleBoard(name: "A"), b = sampleBoard(name: "B"), c = sampleBoard(name: "C")
 
+    @Test func addingASheetMakesOneGroupPerColumn() {
+        var game = BingoGame(boards: [BingoBoard(name: "Board 4", numbers: a.numbers)], groups: [BoardGroup(name: "Group 1")])
+        let playing = game.activeBoardIDs
+        let ids = game.addGroupedBoards([[a.numbers, b.numbers], [], [c.numbers]])
+        #expect(ids.map(\.count) == [2, 0, 1])
+        #expect(game.boards.map(\.name) == ["Board 4", "Board 5", "Board 6", "Board 7"])
+        #expect(game.groups.map(\.name) == ["Group 1", "Group 2", "Group 3"])
+        #expect(game.groups.map(\.boardIDs) == [[], ids[0], ids[2]])
+        #expect(game.boards.last?.numbers == c.numbers)
+        #expect(game.activeBoardIDs == playing)
+    }
+
+    @Test func findsACardThatWasAlreadyAdded() {
+        let game = BingoGame(boards: [BingoBoard(name: "Empty"), a])
+        #expect(game.board(withNumbers: a.numbers)?.id == a.id)
+        var changed = a.numbers
+        changed[0] = nil
+        #expect(game.board(withNumbers: changed) == nil)
+        #expect(game.board(withNumbers: Array(repeating: nil, count: 25)) == nil)
+    }
+
     @Test func playingAGroupReplacesOrAdds() {
         var game = BingoGame(boards: [a, b, c], activeBoardIDs: [c.id])
         let group = game.addGroup(name: "Night", boardIDs: [a.id, b.id])
