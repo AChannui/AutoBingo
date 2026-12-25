@@ -150,6 +150,9 @@ struct RuleSetupView: View {
     @State private var showingSave = false
     @State private var showingReplace = false
     @State private var saveName = ""
+    /// The screen loads the game's rule only the first time it appears. `onAppear` runs again when
+    /// coming back from the pattern list, and reloading then would throw away the pattern just picked.
+    @State private var hasLoaded = false
 
     var body: some View {
         let rule = draft.rule
@@ -166,9 +169,9 @@ struct RuleSetupView: View {
 
                 Section("Pattern") {
                     NavigationLink {
-                        PatternPickerView { picked in draft = RuleDraft(rule: picked) }
+                        PatternPickerView(current: rule) { picked in draft = RuleDraft(rule: picked) }
                     } label: {
-                        Label("Saved and cruise patterns", systemImage: "bookmark")
+                        currentPatternRow(rule)
                     }
                     Picker("Pattern", selection: $draft.kind) {
                         ForEach(RuleDraft.Kind.allCases) { Text($0.title).tag($0) }
@@ -206,6 +209,8 @@ struct RuleSetupView: View {
                 }
             }
             .onAppear {
+                guard !hasLoaded else { return }
+                hasLoaded = true
                 draft = RuleDraft(rule: store.game.rule)
                 freeCenter = store.game.freeCenter
             }
@@ -264,6 +269,26 @@ struct RuleSetupView: View {
     }
 
     // MARK: Sections
+
+    /// The pattern being set up, by name and picture, so it's clear what a pick from the list loaded.
+    /// Changing the shape below turns the name into "Custom pattern" until it's saved.
+    private func currentPatternRow(_ rule: WinningRule) -> some View {
+        HStack(spacing: 12) {
+            PatternThumbnail(rule: rule)
+                .frame(width: 44)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(rule.name)
+                    .font(.headline)
+                Text("Choose a saved or cruise pattern")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .padding(.vertical, 2)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Pattern: \(rule.name)")
+        .accessibilityHint("Opens saved and cruise patterns")
+    }
 
     @ViewBuilder
     private var patternOptions: some View {

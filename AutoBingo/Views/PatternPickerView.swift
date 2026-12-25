@@ -6,6 +6,8 @@ import SwiftUI
 struct PatternPickerView: View {
     @Environment(GameStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    /// The rule on the Winning rule screen right now, so its row can be ticked.
+    var current: WinningRule? = nil
     let onPick: (WinningRule) -> Void
 
     @State private var renaming: SavedPattern?
@@ -71,6 +73,13 @@ struct PatternPickerView: View {
         return other == nil || other?.id == renaming.id
     }
 
+    /// Same pattern and count as the rule being set up. The name is left out, so a cruise pattern
+    /// saved under another name is ticked in both places.
+    private func isCurrent(_ pattern: SavedPattern) -> Bool {
+        guard let current else { return false }
+        return pattern.rule.pattern == current.pattern && pattern.rule.occurrence == current.occurrence
+    }
+
     private func row(_ pattern: SavedPattern) -> some View {
         Button {
             onPick(pattern.rule)
@@ -86,8 +95,15 @@ struct PatternPickerView: View {
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
+                Spacer(minLength: 0)
+                if isCurrent(pattern) {
+                    Image(systemName: "checkmark")
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(Color.accentColor)
+                }
             }
         }
+        .accessibilityAddTraits(isCurrent(pattern) ? .isSelected : [])
         .accessibilityHint("Uses this pattern for the game")
     }
 }
@@ -125,7 +141,7 @@ struct PatternThumbnail: View {
 
 #Preview {
     NavigationStack {
-        PatternPickerView { _ in }
+        PatternPickerView(current: .fiveInARow) { _ in }
     }
     .environment(GameStore.preview)
 }
