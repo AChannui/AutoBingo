@@ -29,14 +29,22 @@ struct CardsView: View {
             }
 
             Section {
-                BulkScanButtons { photos in store.addBoards(from: photos) }
-                    .listRowInsets(EdgeInsets())
-                    .listRowBackground(Color.clear)
-                Button("Type one in", systemImage: "keyboard") {
-                    let board = BingoBoard(name: store.game.nextBoardName())
-                    store.game.addBoard(board)
-                    openRoute = .board(board.id)
+                VStack(spacing: 8) {
+                    BulkScanButtons { photos in store.addBoards(from: photos) }
+                    Button {
+                        let board = BingoBoard(name: store.game.nextBoardName())
+                        store.game.addBoard(board)
+                        openRoute = .board(board.id)
+                    } label: {
+                        Label("Type one in", systemImage: "keyboard")
+                            .font(.headline)
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.large)
                 }
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
             } header: {
                 Text("Single cards")
             } footer: {

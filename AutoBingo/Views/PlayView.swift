@@ -14,8 +14,8 @@ struct PlayView: View {
     @State private var confirmingEnd = false
     @State private var wantsCamera = false
     @State private var wantsLibrary = false
-    /// Set while the keypad closes, so the camera opens only once it's gone.
-    @State private var cameraAfterKeypad = false
+    /// Set while the keypad closes, so the camera or photo picker opens only once it's gone.
+    @State private var afterKeypad: KeypadPhotoRequest?
     @State private var photoToConfirm: PendingPhoto?
     /// Winning boards whose BINGO screen was already closed, so it doesn't pop up again.
     @State private var acknowledgedWinners: Set<UUID> = []
@@ -107,13 +107,17 @@ struct PlayView: View {
                 }
             }
             .sheet(isPresented: $showingKeypad, onDismiss: {
-                if cameraAfterKeypad {
-                    cameraAfterKeypad = false
-                    wantsCamera = true
+                switch afterKeypad {
+                case .camera: wantsCamera = true
+                case .library: wantsLibrary = true
+                case nil: break
                 }
+                afterKeypad = nil
             }) {
-                CallKeypad { cameraAfterKeypad = true }
-                    .presentationDetents([.medium])
+                CallKeypad { afterKeypad = $0 }
+                    .presentationDetents([.fraction(0.62), .large])
+                    // Solid, so marked squares behind the sheet don't tint the keys.
+                    .presentationBackground(Color(.systemBackground))
             }
             .sheet(isPresented: $showingRule) { RuleSetupView() }
             .sheet(item: $photoToConfirm) { CallConfirmationView(photo: $0.photo) }
@@ -134,6 +138,7 @@ struct PlayView: View {
             .sensoryFeedback(.success, trigger: showingBingo) { _, isShowing in isShowing }
             .onAppear {
                 UIApplication.shared.isIdleTimerDisabled = true
+                if DemoLaunch.screen == "keypad" { showingKeypad = true }
                 if let image = DemoLaunch.callImage {
                     let photo = CroppedPhoto(original: image)
                     store.lastCallPhoto = photo
@@ -210,16 +215,24 @@ struct PlayView: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("Type a number")
 
-                Button { wantsCamera = true } label: {
+                // Tap opens the camera; touch and hold offers a photo from the library instead.
+                Menu {
+                    Button("Take photo", systemImage: "camera") { wantsCamera = true }
+                    Button("Choose from Photos", systemImage: "photo.on.rectangle") { wantsLibrary = true }
+                } label: {
                     Image(systemName: "camera.fill")
                         .font(.title2)
                         .foregroundStyle(.white)
                         .frame(width: 68, height: 68)
                         .background(Circle().fill(Color.accentColor))
                         .shadow(color: Color.accentColor.opacity(0.35), radius: 8, y: 3)
+                } primaryAction: {
+                    wantsCamera = true
                 }
+                .menuStyle(.button)
                 .buttonStyle(.plain)
                 .accessibilityLabel("Photograph the screen")
+                .accessibilityHint("Touch and hold to choose a photo instead")
             }
         }
         .padding(.horizontal)
@@ -329,49 +342,60 @@ struct CalledNumbersBoard: View {
     }
 }
 
-/// A B-I-N-G-O pad: pick a column, then one tap calls a number. Called numbers are crossed out.
+/// What the keypad asked for as it closed: a photo of the caller's board, from the camera or library.
+enum KeypadPhotoRequest {
+    case camera
+    case library
+}
+
+/// Type a call by hand, two ways: a B-I-N-G-O pad (pick a column, tap the number) or a phone-style
+/// numpad (type the digits, then Call). The style picked last time is kept. Called numbers can't
+/// be called again.
 private struct CallKeypad: View {
-    let onMissedSome: () -> Void
+    let onPhoto: (KeypadPhotoRequest) -> Void
     @Environment(GameStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    @AppStorage("keypadStyle") private var style: KeypadStyle = .columns
     @State private var column: BingoColumn = .b
+    @State private var typed = ""
+
+    enum KeypadStyle: String, CaseIterable, Identifiable {
+        case columns = "B-I-N-G-O"
+        case numpad = "Numpad"
+        var id: String { rawValue }
+    }
 
     var body: some View {
         NavigationStack {
             VStack(spacing: 14) {
-                Picker("Column", selection: $column) {
-                    ForEach(BingoColumn.allCases) { Text($0.letter).tag($0) }
+                Picker("Keypad", selection: $style) {
+                    ForEach(KeypadStyle.allCases) { Text($0.rawValue).tag($0) }
                 }
                 .pickerStyle(.segmented)
 
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 5), spacing: 8) {
-                    ForEach(1...15, id: \.self) { offset in
-                        let number = column.rawValue * 15 + offset
-                        let isCalled = store.game.calledNumbers.contains(number)
-                        Button {
-                            store.applyCall(number)
-                            dismiss()
-                        } label: {
-                            Text("\(number)")
-                                .font(.system(.title3, design: .rounded).weight(.semibold).monospacedDigit())
-                                .strikethrough(isCalled)
-                                .frame(maxWidth: .infinity, minHeight: 50)
-                                .background(RoundedRectangle(cornerRadius: 12)
-                                    .fill(isCalled ? Color(.tertiarySystemFill) : Color.accentColor.opacity(0.14)))
-                                .foregroundStyle(isCalled ? Color.secondary : Color.accentColor)
-                        }
-                        .buttonStyle(.plain)
-                        .disabled(isCalled)
-                        .accessibilityLabel(BingoColumn.label(for: number) + (isCalled ? ", already called" : ""))
-                    }
+                switch style {
+                case .columns: columnPad
+                case .numpad: numpad
                 }
 
-                Button {
-                    onMissedSome()
-                    dismiss()
-                } label: {
-                    Label("Missed some? Photograph the caller's board", systemImage: "tablecells")
-                        .frame(maxWidth: .infinity)
+                HStack(spacing: 8) {
+                    Button {
+                        onPhoto(.camera)
+                        dismiss()
+                    } label: {
+                        Label("Missed some? Scan the board", systemImage: "tablecells")
+                            .font(.subheadline)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                            .frame(maxWidth: .infinity)
+                    }
+                    Button {
+                        onPhoto(.library)
+                        dismiss()
+                    } label: {
+                        Image(systemName: "photo.on.rectangle")
+                            .accessibilityLabel("Choose a photo from Photos")
+                    }
                 }
                 .buttonStyle(.bordered)
                 .controlSize(.large)
@@ -388,6 +412,109 @@ private struct CallKeypad: View {
                 if let last = store.game.lastCall, let current = BingoColumn(number: last) { column = current }
             }
         }
+    }
+
+    // MARK: B-I-N-G-O pad
+
+    private var columnPad: some View {
+        VStack(spacing: 14) {
+            Picker("Column", selection: $column) {
+                ForEach(BingoColumn.allCases) { Text($0.letter).tag($0) }
+            }
+            .pickerStyle(.segmented)
+
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 5), spacing: 8) {
+                ForEach(1...15, id: \.self) { offset in
+                    let number = column.rawValue * 15 + offset
+                    let isCalled = store.game.calledNumbers.contains(number)
+                    Button {
+                        call(number)
+                    } label: {
+                        Text("\(number)")
+                            .font(.system(.title3, design: .rounded).weight(.semibold).monospacedDigit())
+                            .strikethrough(isCalled)
+                            .frame(maxWidth: .infinity, minHeight: 50)
+                            .background(RoundedRectangle(cornerRadius: 12)
+                                .fill(isCalled ? Color(.tertiarySystemFill) : Color.accentColor.opacity(0.14)))
+                            .foregroundStyle(isCalled ? Color.secondary : Color.accentColor)
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(isCalled)
+                    .accessibilityLabel(BingoColumn.label(for: number) + (isCalled ? ", already called" : ""))
+                }
+            }
+        }
+    }
+
+    // MARK: Numpad
+
+    private var typedNumber: Int? { Int(typed) }
+
+    /// Why the typed number can't be called, if it can't.
+    private var problem: String? {
+        guard let number = typedNumber else { return nil }
+        if !(1...75).contains(number) { return "Bingo numbers go from 1 to 75" }
+        if store.game.calledNumbers.contains(number) { return "\(BingoColumn.label(for: number)) is already called" }
+        return nil
+    }
+
+    private var numpad: some View {
+        VStack(spacing: 8) {
+            VStack(spacing: 2) {
+                Text(typedNumber.map { (1...75).contains($0) ? BingoColumn.label(for: $0) : "\($0)" } ?? "–")
+                    .font(.system(size: 34, weight: .heavy, design: .rounded).monospacedDigit())
+                    .foregroundStyle(problem == nil ? Color.primary : Color.secondary)
+                Text(problem ?? " ")
+                    .font(.footnote)
+                    .foregroundStyle(.warning)
+            }
+            .frame(maxWidth: .infinity)
+            .accessibilityElement(children: .combine)
+
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
+                ForEach(1...9, id: \.self) { digitKey($0) }
+                Button {
+                    typed = String(typed.dropLast())
+                } label: {
+                    key(Image(systemName: "delete.backward"), fill: Color(.tertiarySystemFill), color: .primary)
+                }
+                .buttonStyle(.plain)
+                .disabled(typed.isEmpty)
+                .accessibilityLabel("Delete")
+                digitKey(0)
+                Button {
+                    if let number = typedNumber { call(number) }
+                } label: {
+                    key(Text("Call").font(.headline), fill: Color.accentColor, color: .white)
+                }
+                .buttonStyle(.plain)
+                .disabled(typedNumber == nil || problem != nil)
+                .opacity(typedNumber == nil || problem != nil ? 0.4 : 1)
+            }
+        }
+    }
+
+    private func digitKey(_ digit: Int) -> some View {
+        Button {
+            // Two digits at most; a third starts a new number.
+            typed = typed.count >= 2 ? "\(digit)" : (typed == "0" ? "\(digit)" : typed + "\(digit)")
+        } label: {
+            key(Text("\(digit)").font(.system(.title2, design: .rounded).weight(.semibold)),
+                fill: Color.accentColor.opacity(0.14), color: .accentColor)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func key(_ content: some View, fill: Color, color: Color) -> some View {
+        content
+            .frame(maxWidth: .infinity, minHeight: 48)
+            .background(RoundedRectangle(cornerRadius: 12).fill(fill))
+            .foregroundStyle(color)
+    }
+
+    private func call(_ number: Int) {
+        store.applyCall(number)
+        dismiss()
     }
 }
 

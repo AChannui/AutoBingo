@@ -47,7 +47,7 @@ enum DemoLaunch {
         #endif
     }
 
-    /// `-demoScreen home|play|newGame|cards|patterns|pastGames` — open that screen, for screenshots.
+    /// `-demoScreen home|play|newGame|cards|patterns|pastGames|keypad` — open that screen, for screenshots.
     /// Add `-demoPastGames list` to use the sample data; this switch then picks the screen.
     static var screen: String? {
         #if DEBUG

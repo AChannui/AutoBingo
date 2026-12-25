@@ -78,7 +78,7 @@ struct HomeView: View {
                 }
                 if DemoLaunch.callImage != nil { showingPlay = true }
                 switch DemoLaunch.screen {
-                case "play": showingPlay = true
+                case "play", "keypad": showingPlay = true
                 case "newGame": path = NavigationPath([HomeRoute.newGame])
                 case "cards": path = NavigationPath([HomeRoute.cards])
                 case "patterns": path = NavigationPath([HomeRoute.patterns])
