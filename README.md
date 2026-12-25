@@ -9,6 +9,13 @@ caller's screen). The app marks every board, tells you how close each one is, an
 
 ## Features
 
+- **Home screen**: start a game, or resume a paused one; add cards, manage patterns, and see
+  recent games. Pause a game and come back to it later without ending it.
+- **Play screen**: every card in play at a glance (closest to winning first), the chosen card
+  big, all 75 numbers with the called ones lit, and a call bar at the bottom: camera (touch and
+  hold to choose from Photos), a B-I-N-G-O pad or numpad, and Undo/Redo. Tap a number on a card
+  or the 75-number board to call it. The screen stays awake only while playing. A win buzzes and
+  shows a full-screen BINGO reminder to go claim it.
 - **Any number of boards**: save boards, group them, and choose which are in play.
 - **Board photos**: read all 25 numbers from a photo of a card using Apple Vision. Squares
   the app isn't sure about are highlighted so you can check them against the photo.
@@ -28,7 +35,12 @@ caller's screen). The app marks every board, tells you how close each one is, an
   pattern and pick it again in a later game.
 - **Near-win hints**: shows how many squares each board still needs and highlights them
   when it's close.
-- **Undo and history**: undo the last call or delete any call; the game saves automatically.
+- **Undo, redo and history**: undo or redo calls, or delete any call; the game saves automatically.
+- **Review status**: cards show "Ready" or "N to check", and groups show "N needs review", when the
+  camera wasn't sure about some squares. The flags survive a restart.
+- **Favorite patterns**: star patterns to list them first; edit a pattern (or a built-in one, which
+  can be restored), make copies, and remove the ones you don't use. Five in a row is always the
+  default rule.
 - **Past games**: starting a new game keeps the one you finished. Give it a name, add notes, and
   look back at its boards and called numbers.
 - **Photos saved to your library**: every photo taken with the in-app camera is also saved,
@@ -92,4 +104,5 @@ Photo recognition only produces numbers, which flow into the same engine as type
 
 ## More docs
 
+- [UI_DESIGN.md](UI_DESIGN.md): the UI design language: screens, layout, interaction patterns, colors and wording
 - [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md): design decisions, how winning rules work, and progress by phase

@@ -47,9 +47,14 @@ AutoBingo/                     the iPhone app
 │   ├── DemoLaunch.swift         debug-only launch switches used by dev.sh
 │   └── UIImage+Vision.swift     pixels and rotation for Vision
 └── Views/
-    ├── GameView                 main game screen
-    ├── CallEntryView, CallConfirmationView, CalledBoardReviewView, CallHistoryView
-    ├── BoardSetupView           Boards list, plus BoardEditorView and FullPhotoView
+    ├── HomeView                 first screen: start/resume/end a game, Cards, Patterns, recent games
+    ├── PlayView                 game screen (mini boards, big card, 1-75 board, call bar, keypad, BINGO)
+    ├── NewGameView              pick groups/cards and the rule, then start
+    ├── CardsView                sheet of 6, single cards, groups and all cards with status
+    ├── PatternsView             favorites, My patterns, cruise library, pattern detail actions
+    ├── CallConfirmationView, CalledBoardReviewView, CallHistoryView
+    ├── BoardSetupView           BoardEditorView, BoardStatusLabel, FullPhotoView (old Boards list unused)
+    ├── GameView, CallEntryView  old game screen, no longer reached (kept; PendingPhoto lives in CallEntryView)
     ├── BoardNumbersEditor       5×5 typing grid shared by the board editor and Fix screen
     ├── BoardCardView, BoardGridView, GroupEditorView, RuleSetupView
     ├── PatternPickerView        saved and cruise patterns to load into RuleSetupView
@@ -179,7 +184,7 @@ Git details:
 
 ## 7. Current status
 
-Phases 1 to 4 and sheet scanning are done and on `main`.
+Phases 1 to 4, sheet scanning, past games and the UI overhaul are done and on `main`.
 
 | Feature | Key files |
 |---|---|
@@ -194,8 +199,11 @@ Phases 1 to 4 and sheet scanning are done and on `main`.
 | Highlight the squares needed when a board is close | `BingoEngine`, `BoardCardView` |
 | Built-in library of 24 cruise patterns (lines, postage stamp, picture frame, X, letters, crazy L/T, blackout) | `CruisePatterns`, `PatternPickerView` |
 | Save your own patterns and pick them again in later games | `SavedPattern`, `GameStore.savedPatterns`, `RuleSetupView` |
-| Past games: recorded by `GameStore.finishGame`, with a name and notes (branch `past-games`) | `PastGame`, `PastGamesView`, `PastGameDetailView` |
+| Past games: recorded by `GameStore.finishGame`, with a name and notes | `PastGame`, `PastGamesView`, `PastGameDetailView` |
 | Light and dark mode | `StatusColors` |
+| UI overhaul: Home, Play, New game, Cards, Patterns, pause/resume, BINGO takeover, screen awake while playing, numpad, tap-to-call, redo. See `UI_DESIGN.md` | `HomeView`, `PlayView`, `NewGameView`, `CardsView`, `PatternsView` |
+| Favorites, edit originals, copies, hide/restore built-ins; Five in a row always the default | `PatternLibrary`, `SavedPatternList` |
+| Review status for cards and groups, saved across restarts | `GameStore.reviewCount`, `UncheckedSquares` |
 
 **Scan sheet of 6:** one photo of paper cards, two columns of 3, becomes 6 boards in 2 groups. Each
 column of 3 is a group, decided by position and not color. "Check the cards" shows each card beside
@@ -219,7 +227,6 @@ The to-do doc has the full list; this is its "Now" section, less what's finished
 - Run the OCR commands on all 12 test photos, write down the misses, fix them and turn the photos into
   regression tests. Done so far for the 4 sheet photos only.
 - Handle glare, dim light and angled shots of the stage screen.
-- Keep the screen awake during a game.
 - Play a full practice game on the iPhone.
 - Add an app icon (the icon set is empty).
 
@@ -241,6 +248,10 @@ caller's-board photos or saving photos to the Photos app. `README.md` covers all
 
 Newest first. Add a line when you finish a piece of work.
 
+- **2026-12-25**: UI overhaul ("C home + B play" design): new Home, Play, New game, Cards and Patterns
+  screens, pause/resume, BINGO takeover, pattern favorites and editing, persistent review status,
+  numpad, choose call photos from Photos, tap-to-call, Undo/Redo. Design rules written up in
+  `UI_DESIGN.md`. Merged into `main` with the past-games work and pushed.
 - **2026-12-25**: Finished games are now kept, and can be named and given notes (branch `past-games`).
 - **2026-12-24**: Added the cruise pattern library (24 built-in patterns), saved patterns with a
   "Saved and cruise patterns" picker on the Winning rule screen, and a fix so a picked pattern
