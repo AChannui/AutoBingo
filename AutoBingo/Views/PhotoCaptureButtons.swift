@@ -40,7 +40,8 @@ struct PhotoCaptureButtons: View {
 
             PhotosPicker(selection: $libraryItem, matching: .images) {
                 if cameraAvailable {
-                    Image(systemName: "photo.on.rectangle")
+                    // Same "Photos" button as the bulk scan buttons, so stacked rows line up.
+                    Label("Photos", systemImage: "photo.on.rectangle")
                         .font(.headline)
                         .accessibilityLabel(libraryTitle)
                 } else {

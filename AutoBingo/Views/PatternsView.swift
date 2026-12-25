@@ -203,6 +203,13 @@ private struct PatternDetailSheet: View {
                             Button(isBuiltIn ? "Remove from list" : "Delete pattern", role: .destructive) {
                                 confirmingRemove = true
                             }
+                            .confirmationDialog(isBuiltIn ? "Remove \(pattern.name)?" : "Delete \(pattern.name)?",
+                                                isPresented: $confirmingRemove, titleVisibility: .visible) {
+                                Button(isBuiltIn ? "Remove" : "Delete", role: .destructive) {
+                                    dismiss()
+                                    Task { store.savedPatterns.removeFromLibrary(id: id) }
+                                }
+                            }
                         } footer: {
                             if isBuiltIn { Text("You can bring it back from the bottom of Patterns.") }
                         }
@@ -212,13 +219,6 @@ private struct PatternDetailSheet: View {
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
-                }
-                .confirmationDialog(isBuiltIn ? "Remove \(pattern.name)?" : "Delete \(pattern.name)?",
-                                    isPresented: $confirmingRemove, titleVisibility: .visible) {
-                    Button(isBuiltIn ? "Remove" : "Delete", role: .destructive) {
-                        dismiss()
-                        Task { store.savedPatterns.removeFromLibrary(id: id) }
-                    }
                 }
                 .sheet(item: Binding(get: { editingID.map(EditingPattern.init) }, set: { editingID = $0?.id })) { editing in
                     if let current = store.savedPatterns.pattern(id: editing.id) {

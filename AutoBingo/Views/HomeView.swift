@@ -59,13 +59,6 @@ struct HomeView: View {
                 if let past = store.pastGames.game(id: route.id) { PastGameDetailView(game: past) }
             }
             .fullScreenCover(isPresented: $showingPlay) { PlayView() }
-            .confirmationDialog("End this game?", isPresented: $confirmingEnd, titleVisibility: .visible) {
-                Button("End game", role: .destructive) { store.endGame() }
-            } message: {
-                Text(PastGame(finishing: game) != nil
-                     ? "It's saved to Past games with its \(game.calls.count) called numbers."
-                     : "Nothing has been called yet, so there's nothing to save.")
-            }
             .task {
                 if DemoLaunch.pastGames != nil && DemoLaunch.screen == nil {
                     path.append(HomeRoute.pastGames)
@@ -117,6 +110,13 @@ struct HomeView: View {
                 .font(.subheadline)
                 .foregroundStyle(.white.opacity(0.85))
                 .frame(maxWidth: .infinity, minHeight: 36)
+                .confirmationDialog("End this game?", isPresented: $confirmingEnd, titleVisibility: .visible) {
+                    Button("End game", role: .destructive) { store.endGame() }
+                } message: {
+                    Text(PastGame(finishing: game) != nil
+                         ? "It's saved to Past games with its \(game.calls.count) called numbers."
+                         : "Nothing has been called yet, so there's nothing to save.")
+                }
         }
     }
 

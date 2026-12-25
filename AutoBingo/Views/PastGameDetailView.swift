@@ -59,6 +59,14 @@ struct PastGameDetailView: View {
             }
             Section {
                 Button("Delete game", role: .destructive) { confirmingDelete = true }
+                    .confirmationDialog("Delete this game?", isPresented: $confirmingDelete, titleVisibility: .visible) {
+                        Button("Delete game", role: .destructive) {
+                            dismiss()
+                            store.pastGames.remove(id: game.id)
+                        }
+                    } message: {
+                        Text("Its name, notes and called numbers will be gone. Your saved boards stay.")
+                    }
             }
         }
         .scrollDismissesKeyboard(.interactively)
@@ -72,14 +80,6 @@ struct PastGameDetailView: View {
         }
         .onChange(of: name) { store.pastGames.rename(id: game.id, to: name) }
         .onChange(of: notes) { store.pastGames.setNotes(id: game.id, to: notes) }
-        .confirmationDialog("Delete this game?", isPresented: $confirmingDelete, titleVisibility: .visible) {
-            Button("Delete game", role: .destructive) {
-                dismiss()
-                store.pastGames.remove(id: game.id)
-            }
-        } message: {
-            Text("Its name, notes and called numbers will be gone. Your saved boards stay.")
-        }
     }
 }
 

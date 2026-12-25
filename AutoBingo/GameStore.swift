@@ -86,6 +86,7 @@ final class GameStore {
         } else {
             game.startNewGame(keepActiveBoards: false)
         }
+        undoneCalls = []
         game.setActiveBoards(boardIDs)
         game.rule = rule
         game.freeCenter = freeCenter
@@ -117,7 +118,12 @@ final class GameStore {
         if let record = PastGame(finishing: game) { pastGames.add(record) }
         game.startNewGame(keepActiveBoards: keepActiveBoards)
         callFeedback = nil
+        undoneCalls = []
     }
+
+    /// Calls taken back with Undo, most recent last, so Redo can put them back. Cleared when a new
+    /// number is called or the game changes, like redo in any app. Kept only while the app is open.
+    private(set) var undoneCalls: [Int] = []
 
     /// The message shown under the call box after a call is applied (not saved to disk).
     var callFeedback: CallFeedback?
@@ -133,6 +139,7 @@ final class GameStore {
         let result = game.call(number)
         switch result {
         case .added:
+            undoneCalls = []
             let hits = game.boards(containing: number).map(\.name)
             callFeedback = CallFeedback(
                 message: hits.isEmpty ? "\(label) — not on your boards" : "\(label) — on \(hits.joined(separator: ", "))",
@@ -151,6 +158,7 @@ final class GameStore {
     func replaceCalls(with numbers: Set<Int>, latest: Int?) {
         let before = game.calledNumbers
         game.replaceCalls(with: numbers, latest: latest)
+        undoneCalls = []
         let added = numbers.subtracting(before).count
         let removed = before.subtracting(numbers).count
         var parts: [String] = []
@@ -164,7 +172,19 @@ final class GameStore {
 
     func undoLastCall() {
         if let undone = game.undoLastCall() {
+            undoneCalls.append(undone)
             callFeedback = CallFeedback(message: "Removed \(BingoColumn.label(for: undone))", isWarning: false)
+        }
+    }
+
+    /// Puts back the last call that Undo took away.
+    func redoLastCall() {
+        while let number = undoneCalls.popLast() {
+            // Skip a number called again some other way since it was undone.
+            if game.call(number) == .added {
+                callFeedback = CallFeedback(message: "Put back \(BingoColumn.label(for: number))", isWarning: false)
+                return
+            }
         }
     }
 

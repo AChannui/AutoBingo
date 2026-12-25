@@ -70,6 +70,16 @@ struct GroupEditorView: View {
 
             Section {
                 Button("Delete group", role: .destructive) { confirmingDelete = true }
+                    .confirmationDialog("Delete \(group.name)?", isPresented: $confirmingDelete, titleVisibility: .visible) {
+                        Button("Delete group", role: .destructive) {
+                            let id = group.id
+                            dismiss()
+                            // Remove after leaving, so this screen's binding never points at a missing group.
+                            Task { store.game.removeGroup(id: id) }
+                        }
+                    } message: {
+                        Text("Its boards stay saved.")
+                    }
             } footer: {
                 Text("Deleting a group keeps its boards.")
             }
@@ -81,16 +91,6 @@ struct GroupEditorView: View {
             if let index = store.game.boards.firstIndex(where: { $0.id == id }) {
                 BoardEditorView(board: $store.game.boards[index])
             }
-        }
-        .confirmationDialog("Delete \(group.name)?", isPresented: $confirmingDelete, titleVisibility: .visible) {
-            Button("Delete group", role: .destructive) {
-                let id = group.id
-                dismiss()
-                // Remove after leaving, so this screen's binding never points at a missing group.
-                Task { store.game.removeGroup(id: id) }
-            }
-        } message: {
-            Text("Its boards stay saved.")
         }
     }
 

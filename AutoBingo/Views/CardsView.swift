@@ -17,7 +17,7 @@ struct CardsView: View {
 
         List {
             Section {
-                PhotoCaptureButtons(cameraTitle: "Take photo of a sheet", libraryTitle: "Choose a sheet photo") {
+                PhotoCaptureButtons(cameraTitle: "Scan a sheet", libraryTitle: "Choose a sheet photo") {
                     sheetPhoto = $0
                 }
                 .listRowInsets(EdgeInsets())
@@ -88,7 +88,21 @@ struct CardsView: View {
                         }
                     }
                     .swipeActions {
-                        Button("Delete", systemImage: "trash", role: .destructive) { boardToDelete = board }
+                        // Red but not `.destructive`: that role makes the list remove the row straight
+                        // away, which also closes the question attached to it.
+                        Button("Delete", systemImage: "trash") { boardToDelete = board }
+                            .tint(.red)
+                    }
+                    // On the row, so the question pops up next to the card being deleted.
+                    .confirmationDialog(
+                        "Delete \(board.name)?",
+                        isPresented: Binding(get: { boardToDelete?.id == board.id },
+                                             set: { if !$0 { boardToDelete = nil } }),
+                        titleVisibility: .visible
+                    ) {
+                        Button("Delete card", role: .destructive) { store.removeBoard(id: board.id) }
+                    } message: {
+                        Text("Its numbers and photo will be removed from the phone.")
                     }
                 }
             }
@@ -97,16 +111,6 @@ struct CardsView: View {
         .navigationDestination(item: $openRoute) { destination(for: $0) }
         .navigationDestination(for: BoardsRoute.self) { destination(for: $0) }
         .sheet(item: $sheetPhoto) { SheetReviewView(photo: $0) }
-        .confirmationDialog(
-            "Delete \(boardToDelete?.name ?? "card")?",
-            isPresented: Binding(get: { boardToDelete != nil }, set: { if !$0 { boardToDelete = nil } }),
-            titleVisibility: .visible,
-            presenting: boardToDelete
-        ) { board in
-            Button("Delete card", role: .destructive) { store.removeBoard(id: board.id) }
-        } message: { _ in
-            Text("Its numbers and photo will be removed from the phone.")
-        }
         .task {
             BoardPhotoStore.removePhotos(except: store.game.boards.map(\.id))
             let demoPhotos = DemoLaunch.takeBulkBoardImages()

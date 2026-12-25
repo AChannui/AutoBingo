@@ -91,19 +91,20 @@ struct PlayView: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("End", role: .destructive) { confirmingEnd = true }
                         .tint(.red)
-                }
-            }
-            .confirmationDialog("End this game?", isPresented: $confirmingEnd, titleVisibility: .visible) {
-                Button("End game", role: .destructive) {
-                    store.endGame()
-                    dismiss()
-                }
-                Button("Keep playing", role: .cancel) {}
-            } message: {
-                if PastGame(finishing: game) != nil {
-                    Text("It's saved to Past games with its \(game.calls.count) called numbers.")
-                } else {
-                    Text("Nothing has been called yet, so there's nothing to save.")
+                        // Anchored to the button, so on iPhone the question pops up right by it.
+                        .confirmationDialog("End this game?", isPresented: $confirmingEnd, titleVisibility: .visible) {
+                            Button("End game", role: .destructive) {
+                                store.endGame()
+                                dismiss()
+                            }
+                            Button("Keep playing", role: .cancel) {}
+                        } message: {
+                            if PastGame(finishing: game) != nil {
+                                Text("It's saved to Past games with its \(game.calls.count) called numbers.")
+                            } else {
+                                Text("Nothing has been called yet, so there's nothing to save.")
+                            }
+                        }
                 }
             }
             .sheet(isPresented: $showingKeypad, onDismiss: {
@@ -196,6 +197,20 @@ struct PlayView: View {
                 }
                 .accessibilityElement(children: .combine)
                 Spacer()
+                // Only there right after an Undo, so the bar stays as simple as before.
+                // On the left of Undo, so Undo doesn't move and can be tapped several times in a row.
+                if !store.undoneCalls.isEmpty {
+                    Button { store.redoLastCall() } label: {
+                        Image(systemName: "arrow.uturn.forward")
+                            .font(.title3.weight(.semibold))
+                            .frame(width: 48, height: 48)
+                            .background(Circle().fill(Color(.tertiarySystemFill)))
+                    }
+                    .buttonStyle(.plain)
+                    .transition(.scale.combined(with: .opacity))
+                    .accessibilityLabel("Redo, put back \(BingoColumn.label(for: store.undoneCalls.last ?? 0))")
+                }
+
                 Button { store.undoLastCall() } label: {
                     Image(systemName: "arrow.uturn.backward")
                         .font(.title3.weight(.semibold))
@@ -239,6 +254,7 @@ struct PlayView: View {
         .padding(.top, 10)
         .padding(.bottom, 6)
         .background(.bar)
+        .animation(.snappy, value: store.undoneCalls.isEmpty)
     }
 }
 
