@@ -76,8 +76,13 @@ struct PastGameResult: View {
             Text("\(game.closestCellsAway) away")
                 .foregroundStyle(.secondary)
         } else {
-            Label("Bingo", systemImage: "star.fill")
-                .foregroundStyle(.success)
+            // Not a Label: in a list row, that stretches the row and shortens its divider.
+            HStack(spacing: 4) {
+                Image(systemName: "star.fill")
+                    .accessibilityHidden(true)
+                Text("Bingo")
+            }
+            .foregroundStyle(.success)
         }
     }
 }

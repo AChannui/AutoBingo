@@ -47,7 +47,10 @@ struct PastGameDetailView: View {
                         progress: game.progress(for: board),
                         lastCall: game.calls.last
                     )
-                    .listRowInsets(EdgeInsets())
+                    // The gap keeps the list's rounded corners from cutting into the card's border.
+                    .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
                 }
             }
             Section("\(game.calls.count) called, in order") {
