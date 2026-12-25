@@ -53,11 +53,12 @@ AutoBingo/                     the iPhone app
     ├── BoardNumbersEditor       5×5 typing grid shared by the board editor and Fix screen
     ├── BoardCardView, BoardGridView, GroupEditorView, RuleSetupView
     ├── PatternPickerView        saved and cruise patterns to load into RuleSetupView
+    ├── PastGamesView, PastGameDetailView    finished games; the detail screen edits name and notes
     ├── BulkScanButtons, PhotoCaptureButtons, CameraPicker, PhotoCropView
     └── SheetReviewView, SheetCardFixView    "Check the cards" and "Fix" for a sheet of 6
 BingoKit/                      Swift package, runs and tests on a Mac
 ├── Sources/BingoKit/            rules: Cell, BingoBoard, BoardGroup, PatternShape, WinningRule,
-│                                BingoEngine, BingoGame, CallParser, SavedPattern,
+│                                BingoEngine, BingoGame, CallParser, SavedPattern, PastGame,
 │                                CruisePatterns (the built-in pattern library)
 ├── Sources/BingoRecognition/    photo → numbers (see section 3)
 ├── Sources/bingo-ocr/           command-line tool behind ./dev.sh ocr*
@@ -83,7 +84,7 @@ Recognition is split into a Vision step and a pure, testable step:
 
 Saved on the phone, in the app's Documents folder: `current-game.json` (all boards, groups, calls and
 the rule), `saved-patterns.json` (the person's saved patterns, kept apart so a new game never loses
-them) and `board-photos/` (one photo and crop per board).
+them), `past-games.json` (finished games with names and notes) and `board-photos/` (one photo and crop per board).
 
 ### How the sheet scan works
 
@@ -193,6 +194,7 @@ Phases 1 to 4 and sheet scanning are done and on `main`.
 | Highlight the squares needed when a board is close | `BingoEngine`, `BoardCardView` |
 | Built-in library of 24 cruise patterns (lines, postage stamp, picture frame, X, letters, crazy L/T, blackout) | `CruisePatterns`, `PatternPickerView` |
 | Save your own patterns and pick them again in later games | `SavedPattern`, `GameStore.savedPatterns`, `RuleSetupView` |
+| Past games: recorded by `GameStore.finishGame`, with a name and notes (branch `past-games`) | `PastGame`, `PastGamesView`, `PastGameDetailView` |
 | Light and dark mode | `StatusColors` |
 
 **Scan sheet of 6:** one photo of paper cards, two columns of 3, becomes 6 boards in 2 groups. Each
@@ -205,7 +207,7 @@ off and many games hide numbers. (Photos of the caller's board on a tablet do wo
 ## 8. Decisions that differ from the original requirements
 
 - Any number of boards, not three.
-- The current game is saved as JSON on the phone. History of past games is deferred.
+- The current game is saved as JSON on the phone. Finished games are kept in a separate file.
 - The T shape is 3 across plus a 2-square stem (5 squares).
 - Rotations and reflections are on by default for shapes.
 - Overlapping placements each count separately.
@@ -221,7 +223,7 @@ The to-do doc has the full list; this is its "Now" section, less what's finished
 - Play a full practice game on the iPhone.
 - Add an app icon (the icon set is empty).
 
-After that: auto-apply for confident calls and game history.
+After that: auto-apply for confident calls.
 
 Pattern ideas not built yet (the original plan leaves them for later): rules that combine two patterns
 (such as a line and a postage stamp), and placement limited to an area other than the corners.
@@ -239,6 +241,7 @@ caller's-board photos or saving photos to the Photos app. `README.md` covers all
 
 Newest first. Add a line when you finish a piece of work.
 
+- **2026-12-25**: Finished games are now kept, and can be named and given notes (branch `past-games`).
 - **2026-12-24**: Added the cruise pattern library (24 built-in patterns), saved patterns with a
   "Saved and cruise patterns" picker on the Winning rule screen, and a fix so a picked pattern
   loads and its name and picture show at the top. Tested by Alex, merged into `main` (not pushed).

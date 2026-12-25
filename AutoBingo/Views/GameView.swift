@@ -7,6 +7,7 @@ struct GameView: View {
     @State private var showingRules = false
     @State private var showingBoards = false
     @State private var showingHistory = false
+    @State private var showingPastGames = false
     @State private var confirmingNewGame = false
 
     private var game: BingoGame { store.game }
@@ -64,6 +65,7 @@ struct GameView: View {
                             Divider()
                         }
                         Button("Call history", systemImage: "list.number") { showingHistory = true }
+                        Button("Past games", systemImage: "clock.arrow.circlepath") { showingPastGames = true }
                         Button("Winning rule", systemImage: "square.grid.3x3") { showingRules = true }
                         Divider()
                         Button("New game…", systemImage: "arrow.clockwise") { confirmingNewGame = true }
@@ -75,21 +77,27 @@ struct GameView: View {
             .sheet(isPresented: $showingRules) { RuleSetupView() }
             .sheet(isPresented: $showingBoards) { BoardSetupView() }
             .sheet(isPresented: $showingHistory) { CallHistoryView() }
+            .sheet(isPresented: $showingPastGames) { PastGamesView() }
             .task {
+                if DemoLaunch.pastGames != nil { showingPastGames = true }
                 if DemoLaunch.boardImage != nil || DemoLaunch.sheetImage != nil || !DemoLaunch.bulkBoardImages.isEmpty {
                     showingBoards = true
                 }
             }
             .confirmationDialog("Start a new game?", isPresented: $confirmingNewGame, titleVisibility: .visible) {
                 Button("New game, keep these boards") {
-                    store.game.startNewGame(keepActiveBoards: true)
+                    store.finishGame(keepActiveBoards: true)
                 }
                 Button("New game, pick other boards") {
-                    store.game.startNewGame(keepActiveBoards: false)
+                    store.finishGame(keepActiveBoards: false)
                     showingBoards = true
                 }
             } message: {
-                Text("This clears the \(game.calls.count) called numbers.")
+                if PastGame(finishing: game) != nil {
+                    Text("This game goes to Past games, where you can name it and add notes.")
+                } else {
+                    Text("This clears the \(game.calls.count) called numbers.")
+                }
             }
         }
     }

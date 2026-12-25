@@ -29,6 +29,8 @@ caller's screen). The app marks every board, tells you how close each one is, an
 - **Near-win hints**: shows how many squares each board still needs and highlights them
   when it's close.
 - **Undo and history**: undo the last call or delete any call; the game saves automatically.
+- **Past games**: starting a new game keeps the one you finished. Give it a name, add notes, and
+  look back at its boards and called numbers.
 - **Photos saved to your library**: every photo taken with the in-app camera is also saved,
   whole and uncropped, to the Photos app, just like a Camera app photo (asks once for
   add-only access).
@@ -68,6 +70,7 @@ with `SIM_NAME`, e.g. `SIM_NAME="iPhone 17" ./dev.sh run`.
 | `./dev.sh demo-board card.jpg` | Launch, scan that card into Board 1, and screenshot it |
 | `./dev.sh demo-bulk a.jpg b.jpg` | Launch, add a board for each card photo, and screenshot it |
 | `./dev.sh demo-sheet sheet.jpg` | Launch, read that sheet of 6 cards, and screenshot the "Check the cards" screen (`FIX=1,0` also opens "Fix" for a card: side 0–1, position 0–2) |
+| `./dev.sh demo-past-games [list\|detail]` | Launch with sample past games open and screenshot it |
 
 The `demo-*` commands use debug-only launch arguments and do nothing in release builds.
 

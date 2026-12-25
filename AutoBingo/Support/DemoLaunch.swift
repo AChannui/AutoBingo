@@ -37,6 +37,16 @@ enum DemoLaunch {
         return nil
     }
 
+    /// `-demoPastGames list` or `detail` — open Past games, or its first game, with sample games
+    /// (nothing saved on the phone is touched).
+    static var pastGames: String? {
+        #if DEBUG
+        return UserDefaults.standard.string(forKey: "demoPastGames")
+        #else
+        return nil
+        #endif
+    }
+
     private static var usedSheetImage = false
 
     /// Hands out the demo sheet photo once.

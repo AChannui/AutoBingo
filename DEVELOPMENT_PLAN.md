@@ -84,8 +84,9 @@ reference photos, but the photos are personal and not in git, so it's skipped wi
 - [x] **Sheet photos**: one photo of 6 cards (two columns of 3) → find the cards → read each one
       up close → check screen (fix numbers or re-crop any card) → 6 boards in 2 groups.
       Confirmed working on a real iPhone
+- [x] **Past games**: finished games are recorded with a name and notes
 - [ ] **Phase 5 — Real-world testing** with sample photos from a cruise; tune OCR
-- [ ] **Later**: game history, saved custom patterns, faster "auto-apply" call mode
+- [ ] **Later**: faster "auto-apply" call mode
 
 ## Running it
 

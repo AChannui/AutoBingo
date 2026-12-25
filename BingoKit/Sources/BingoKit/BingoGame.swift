@@ -15,7 +15,13 @@ public struct BingoGame: Codable, Hashable, Sendable {
     }
     /// The boards in play, in the order they were switched on. Only these are marked and checked for wins.
     public private(set) var activeBoardIDs: [UUID]
-    public private(set) var calls: [Int]
+    public private(set) var calls: [Int] {
+        didSet {
+            if calls.isEmpty { startedAt = nil } else if startedAt == nil { startedAt = Date() }
+        }
+    }
+    /// When the first number was called; `nil` until then.
+    public private(set) var startedAt: Date?
     public var freeCenter: Bool
     public var rule: WinningRule
 
@@ -25,6 +31,7 @@ public struct BingoGame: Codable, Hashable, Sendable {
         groups: [BoardGroup] = [],
         activeBoardIDs: [UUID]? = nil,
         calls: [Int] = [],
+        startedAt: Date? = nil,
         freeCenter: Bool = true,
         rule: WinningRule = .fiveInARow
     ) {
@@ -32,13 +39,14 @@ public struct BingoGame: Codable, Hashable, Sendable {
         self.groups = groups
         self.activeBoardIDs = activeBoardIDs ?? boards.map(\.id)
         self.calls = calls
+        self.startedAt = startedAt
         self.freeCenter = freeCenter
         self.rule = rule
         forgetDeletedBoards()
     }
 
     private enum CodingKeys: String, CodingKey {
-        case boards, groups, activeBoardIDs, calls, freeCenter, rule
+        case boards, groups, activeBoardIDs, calls, startedAt, freeCenter, rule
     }
 
     public init(from decoder: Decoder) throws {
@@ -50,6 +58,8 @@ public struct BingoGame: Codable, Hashable, Sendable {
             // Games saved before boards could be switched on and off had every board in play.
             activeBoardIDs: try container.decodeIfPresent([UUID].self, forKey: .activeBoardIDs),
             calls: try container.decode([Int].self, forKey: .calls),
+            // Games saved before past games were kept have no start time.
+            startedAt: try container.decodeIfPresent(Date.self, forKey: .startedAt),
             freeCenter: try container.decode(Bool.self, forKey: .freeCenter),
             rule: try container.decode(WinningRule.self, forKey: .rule)
         )

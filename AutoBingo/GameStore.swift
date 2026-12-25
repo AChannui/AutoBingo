@@ -19,15 +19,29 @@ final class GameStore {
         didSet { savePatterns() }
     }
 
+    /// Finished games with their names and notes. Also kept in their own file.
+    var pastGames: PastGameList {
+        didSet { savePastGames() }
+    }
+
     private let fileURL: URL
     private let patternsURL: URL
+    private let pastGamesURL: URL
 
     init(
         fileURL: URL = URL.documentsDirectory.appending(path: "current-game.json"),
-        patternsURL: URL = URL.documentsDirectory.appending(path: "saved-patterns.json")
+        patternsURL: URL = URL.documentsDirectory.appending(path: "saved-patterns.json"),
+        pastGamesURL: URL = URL.documentsDirectory.appending(path: "past-games.json")
     ) {
         self.fileURL = fileURL
         self.patternsURL = patternsURL
+        self.pastGamesURL = pastGamesURL
+        if let data = try? Data(contentsOf: pastGamesURL),
+           let saved = try? JSONDecoder().decode(PastGameList.self, from: data) {
+            pastGames = saved
+        } else {
+            pastGames = PastGameList()
+        }
         if let data = try? Data(contentsOf: patternsURL),
            let saved = try? JSONDecoder().decode(SavedPatternList.self, from: data) {
             savedPatterns = saved
@@ -40,6 +54,14 @@ final class GameStore {
         } else {
             game = BingoGame()
         }
+    }
+
+    /// Ends the current game: records it in `pastGames` (if any numbers were called) and starts a
+    /// new one. Pausing a game must not call this, as a paused game is still the current one.
+    func finishGame(keepActiveBoards: Bool) {
+        if let record = PastGame(finishing: game) { pastGames.add(record) }
+        game.startNewGame(keepActiveBoards: keepActiveBoards)
+        callFeedback = nil
     }
 
     /// The message shown under the call box after a call is applied (not saved to disk).
@@ -170,6 +192,14 @@ final class GameStore {
             print("Couldn't save patterns: \(error)")
         }
     }
+
+    private func savePastGames() {
+        do {
+            try JSONEncoder().encode(pastGames).write(to: pastGamesURL, options: .atomic)
+        } catch {
+            print("Couldn't save past games: \(error)")
+        }
+    }
 }
 
 /// One card read from a photo of a sheet, with its own piece of the photo.
@@ -187,7 +217,8 @@ extension GameStore {
     /// A store pre-filled with sample boards, for SwiftUI previews.
     static var preview: GameStore {
         let store = GameStore(fileURL: URL.temporaryDirectory.appending(path: "preview-game.json"),
-                              patternsURL: URL.temporaryDirectory.appending(path: "preview-patterns.json"))
+                              patternsURL: URL.temporaryDirectory.appending(path: "preview-patterns.json"),
+                              pastGamesURL: URL.temporaryDirectory.appending(path: "preview-past-games.json"))
         var boards: [BingoBoard] = []
         for index in 0..<5 {
             var board = BingoBoard(name: "Board \(index + 1)")
@@ -204,6 +235,15 @@ extension GameStore {
             pattern: .shape(PatternShape(rows: ["..X..", "..X..", "..X..", "X.X.X", ".XXX."]),
                             placement: .exactlyAsDrawn, orientation: .fixed)
         ))
+        let now = Date()
+        store.pastGames = PastGameList(games: [
+            PastGame(name: "Mega jackpot night", notes: "Sat near the front on deck 4. Board 2 was one away!",
+                     startedAt: now.addingTimeInterval(-4000), endedAt: now.addingTimeInterval(-1500),
+                     boards: Array(boards.prefix(3)), groupNames: ["Sheet 1 left"],
+                     calls: [1, 16, 31, 46, 61, 9, 22, 34, 52, 70], rule: .fiveInARow),
+            PastGame(startedAt: now.addingTimeInterval(-90000), endedAt: now.addingTimeInterval(-88000),
+                     boards: Array(boards.suffix(2)), calls: [3, 18, 40, 55], rule: .blackout),
+        ])
         return store
     }
 }
