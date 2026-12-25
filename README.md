@@ -90,4 +90,3 @@ Photo recognition only produces numbers, which flow into the same engine as type
 ## More docs
 
 - [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md): design decisions, how winning rules work, and progress by phase
-- [disney_cruise_bingo_project_plan.md](disney_cruise_bingo_project_plan.md): the original requirements

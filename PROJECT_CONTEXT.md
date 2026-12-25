@@ -5,10 +5,9 @@ everything is, how work gets done, what's finished and what's next.
 
 Last checked against the code: 2026-12-24, after merging the pattern library and saved patterns into `main`.
 
-Other docs: [README.md](README.md) (features and commands), [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md)
-(design decisions, how rules and sheet reading work) and
-[disney_cruise_bingo_project_plan.md](disney_cruise_bingo_project_plan.md) (the original requirements;
-section 8 below lists where the app differs on purpose).
+Other docs: [README.md](README.md) (features and commands) and [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md)
+(design decisions, how rules and sheet reading work). Section 8 below lists where the app differs from
+the original requirements on purpose.
 
 ## 1. What this is
 

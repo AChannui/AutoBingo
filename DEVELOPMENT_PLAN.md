@@ -1,7 +1,6 @@
 # Cruise Bingo — Development Plan
 
-Companion to `disney_cruise_bingo_project_plan.md` (the requirements). This file tracks
-*how* we build it and the decisions we've made.
+This file tracks *how* we build the app and the decisions we've made.
 
 ## Project layout
 
