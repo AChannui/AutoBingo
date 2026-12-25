@@ -14,7 +14,13 @@ struct PatternPickerView: View {
     @State private var newName = ""
 
     var body: some View {
-        List {
+                List {
+            if !store.savedPatterns.favorites.isEmpty {
+                Section("Favorites") {
+                    ForEach(store.savedPatterns.favorites) { row($0) }
+                }
+            }
+
             Section {
                 if store.savedPatterns.patterns.isEmpty {
                     Text("Patterns you save on the Winning rule screen show up here, ready for the next game.")
@@ -42,7 +48,7 @@ struct PatternPickerView: View {
                 }
             }
 
-            ForEach(SavedPattern.cruiseLibrarySections) { section in
+            ForEach(store.savedPatterns.librarySections) { section in
                 Section(section.title) {
                     ForEach(section.patterns) { row($0) }
                 }

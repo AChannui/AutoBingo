@@ -24,18 +24,30 @@ final class GameStore {
         didSet { savePastGames() }
     }
 
+        /// Whether a game is under way: started from New game and not ended yet. A paused game is
+    /// still in progress, so the home screen offers Resume. Kept in UserDefaults, as it's only a
+    /// screen choice and not part of the game itself.
+    var gameInProgress: Bool {
+        didSet { UserDefaults.standard.set(gameInProgress, forKey: Self.inProgressKey) }
+    }
+
+    private static let inProgressKey = "gameInProgress"
+
     private let fileURL: URL
     private let patternsURL: URL
     private let pastGamesURL: URL
+    private let uncheckedURL: URL
 
     init(
         fileURL: URL = URL.documentsDirectory.appending(path: "current-game.json"),
         patternsURL: URL = URL.documentsDirectory.appending(path: "saved-patterns.json"),
-        pastGamesURL: URL = URL.documentsDirectory.appending(path: "past-games.json")
+        pastGamesURL: URL = URL.documentsDirectory.appending(path: "past-games.json"),
+        uncheckedURL: URL = URL.documentsDirectory.appending(path: "unchecked-squares.json")
     ) {
         self.fileURL = fileURL
         self.patternsURL = patternsURL
         self.pastGamesURL = pastGamesURL
+        self.uncheckedURL = uncheckedURL
         if let data = try? Data(contentsOf: pastGamesURL),
            let saved = try? JSONDecoder().decode(PastGameList.self, from: data) {
             pastGames = saved
@@ -48,12 +60,55 @@ final class GameStore {
         } else {
             savedPatterns = SavedPatternList()
         }
+        let loadedGame: BingoGame
         if let data = try? Data(contentsOf: fileURL),
            let saved = try? JSONDecoder().decode(BingoGame.self, from: data) {
-            game = saved
+            loadedGame = saved
         } else {
-            game = BingoGame()
+            loadedGame = BingoGame()
         }
+        game = loadedGame
+        if let data = try? Data(contentsOf: uncheckedURL),
+           let saved = try? JSONDecoder().decode(UncheckedSquares.self, from: data) {
+            uncertainCells = saved.pruned(to: loadedGame.boards.map(\.id)).cells
+        } else {
+            uncertainCells = [:]
+        }
+        // A game with calls from before this flag existed counts as in progress.
+        gameInProgress = UserDefaults.standard.bool(forKey: Self.inProgressKey) || !loadedGame.calls.isEmpty
+    }
+
+    /// Starts a game from the New game screen. Any game still going is finished first, so it's
+    /// kept in Past games.
+    func startGame(boardIDs: [UUID], rule: WinningRule, freeCenter: Bool) {
+        if PastGame(finishing: game) != nil {
+            finishGame(keepActiveBoards: false)
+        } else {
+            game.startNewGame(keepActiveBoards: false)
+        }
+        game.setActiveBoards(boardIDs)
+        game.rule = rule
+        game.freeCenter = freeCenter
+        gameInProgress = true
+    }
+
+    /// Ends the game from the play or home screen: it goes to Past games, and the boards stay
+    /// picked for next time.
+    func endGame() {
+        finishGame(keepActiveBoards: true)
+        gameInProgress = false
+    }
+
+    /// How many squares on a board need a look before it's played: ones the scanner wasn't sure
+    /// about and ones with a missing, repeated or out-of-column number. An empty board counts as one.
+    func reviewCount(for board: BingoBoard) -> Int {
+        if board.isEmpty { return 1 }
+        return board.squaresToReview(unchecked: uncertainCells[board.id] ?? []).count
+    }
+
+    /// The boards in a group that need a look, for the group's "needs review" badge.
+    func boardsNeedingReview(in group: BoardGroup) -> [BingoBoard] {
+        game.boards(in: group).filter { reviewCount(for: $0) > 0 && !scanningBoardIDs.contains($0.id) }
     }
 
     /// Ends the current game: records it in `pastGames` (if any numbers were called) and starts a
@@ -119,8 +174,11 @@ final class GameStore {
     private(set) var scanningBoardIDs: Set<UUID> = []
 
     /// Squares the scanner wasn't sure about, per board, so the editor can highlight them
-    /// even for boards scanned in bulk. Cleared as the person checks each square.
-    var uncertainCells: [UUID: Set<Cell>] = [:]
+    /// even for boards scanned in bulk. Cleared as the person checks each square, and kept in
+    /// their own file so cards still say they need a look after the app restarts.
+    var uncertainCells: [UUID: Set<Cell>] {
+        didSet { saveUncheckedSquares() }
+    }
 
     /// Saves a new board for each photo right away and reads the numbers in the background,
     /// so a whole stack of cards can be added at once. New boards are saved but not in play.
@@ -185,6 +243,15 @@ final class GameStore {
         }
     }
 
+    private func saveUncheckedSquares() {
+        do {
+            let squares = UncheckedSquares(cells: uncertainCells).pruned(to: game.boards.map(\.id))
+            try JSONEncoder().encode(squares).write(to: uncheckedURL, options: .atomic)
+        } catch {
+            print("Couldn't save unchecked squares: \(error)")
+        }
+    }
+
     private func savePatterns() {
         do {
             try JSONEncoder().encode(savedPatterns).write(to: patternsURL, options: .atomic)
@@ -218,7 +285,8 @@ extension GameStore {
     static var preview: GameStore {
         let store = GameStore(fileURL: URL.temporaryDirectory.appending(path: "preview-game.json"),
                               patternsURL: URL.temporaryDirectory.appending(path: "preview-patterns.json"),
-                              pastGamesURL: URL.temporaryDirectory.appending(path: "preview-past-games.json"))
+                              pastGamesURL: URL.temporaryDirectory.appending(path: "preview-past-games.json"),
+                              uncheckedURL: URL.temporaryDirectory.appending(path: "preview-unchecked-squares.json"))
         var boards: [BingoBoard] = []
         for index in 0..<5 {
             var board = BingoBoard(name: "Board \(index + 1)")
@@ -229,6 +297,10 @@ extension GameStore {
         }
         store.game = BingoGame(boards: boards, activeBoardIDs: boards.prefix(3).map(\.id),
                                calls: [1, 16, 47, 61, 9, 22])
+        // One group ready to play and one with a card to check, to show both badges.
+        store.game.addGroup(name: "Sheet 1 left", boardIDs: boards.prefix(3).map(\.id))
+        store.game.addGroup(name: "Sheet 1 right", boardIDs: boards.suffix(2).map(\.id))
+        store.uncertainCells = [boards[4].id: [Cell(0, 1), Cell(3, 4)]]
         store.savedPatterns = SavedPatternList()
         store.savedPatterns.save(WinningRule(
             name: "Anchor",

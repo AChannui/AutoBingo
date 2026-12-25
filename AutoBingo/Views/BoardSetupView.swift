@@ -361,12 +361,12 @@ struct BoardStatusLabel: View {
             .foregroundStyle(.secondary)
         } else if board.isEmpty {
             Text("Empty").foregroundStyle(.secondary)
-        } else if board.isReadyToPlay {
+        } else if store.reviewCount(for: board) == 0 {
             Label("Ready", systemImage: "checkmark.circle.fill")
                 .foregroundStyle(.success)
         } else {
-            let count = board.issues.count
-            Label("\(count) issue\(count == 1 ? "" : "s")", systemImage: "exclamationmark.triangle.fill")
+            let count = store.reviewCount(for: board)
+            Label("\(count) to check", systemImage: "exclamationmark.triangle.fill")
                 .foregroundStyle(.warning)
         }
     }
@@ -419,7 +419,17 @@ struct BoardEditorView: View {
                     Text("Scan the card above, or tap a square to type. Leave the center blank if it's a FREE space.")
                         .foregroundStyle(.secondary)
                 } else {
-                    BoardIssueList(board: board)
+                    if !uncertainCells.isEmpty {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("The camera wasn't sure about the yellow squares. Check them against your card.")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                            Button("These are right", systemImage: "checkmark") { uncertainCells = [] }
+                                .buttonStyle(.bordered)
+                                .disabled(isScanning)
+                        }
+                    }
+                    BoardIssueList(board: board, hasUncertainCells: !uncertainCells.isEmpty)
                 }
             }
             .padding()

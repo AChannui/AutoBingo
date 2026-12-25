@@ -21,10 +21,39 @@ public struct SavedPattern: Codable, Hashable, Sendable, Identifiable {
 /// The person's own saved patterns, in the order shown (newest first). Pure logic for the app's
 /// pattern store, kept here so it can be tested.
 public struct SavedPatternList: Codable, Hashable, Sendable {
-    public private(set) var patterns: [SavedPattern]
+    public internal(set) var patterns: [SavedPattern]
+    /// Starred patterns, own or built-in, in the order they were starred.
+    public internal(set) var favoriteIDs: [UUID]
+    /// Cruise patterns the person took off the list.
+    public internal(set) var hiddenBuiltInIDs: Set<UUID>
+    /// The person's changes to cruise patterns, by the built-in's id.
+    public internal(set) var builtInEdits: [UUID: WinningRule]
 
-    public init(patterns: [SavedPattern] = []) {
+    public init(
+        patterns: [SavedPattern] = [],
+        favoriteIDs: [UUID] = [],
+        hiddenBuiltInIDs: Set<UUID> = [],
+        builtInEdits: [UUID: WinningRule] = [:]
+    ) {
         self.patterns = patterns
+        self.favoriteIDs = favoriteIDs
+        self.hiddenBuiltInIDs = hiddenBuiltInIDs
+        self.builtInEdits = builtInEdits
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case patterns, favoriteIDs, hiddenBuiltInIDs, builtInEdits
+    }
+
+    /// Files saved before favorites and library edits existed hold only `patterns`.
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            patterns: try container.decode([SavedPattern].self, forKey: .patterns),
+            favoriteIDs: try container.decodeIfPresent([UUID].self, forKey: .favoriteIDs) ?? [],
+            hiddenBuiltInIDs: try container.decodeIfPresent(Set<UUID>.self, forKey: .hiddenBuiltInIDs) ?? [],
+            builtInEdits: try container.decodeIfPresent([UUID: WinningRule].self, forKey: .builtInEdits) ?? [:]
+        )
     }
 
     /// The saved pattern with this name, ignoring case and surrounding spaces.
@@ -58,6 +87,7 @@ public struct SavedPatternList: Codable, Hashable, Sendable {
 
     public mutating func remove(id: UUID) {
         patterns.removeAll { $0.id == id }
+        favoriteIDs.removeAll { $0 == id }
     }
 
     /// Renames a saved pattern. Refuses an empty name or one another saved pattern already has,

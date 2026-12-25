@@ -6,7 +6,7 @@ struct AutoBingoApp: App {
 
     var body: some Scene {
         WindowGroup {
-            GameView()
+                        HomeView()
                 .environment(store)
         }
     }

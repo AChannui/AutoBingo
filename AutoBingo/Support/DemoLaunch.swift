@@ -47,6 +47,16 @@ enum DemoLaunch {
         #endif
     }
 
+    /// `-demoScreen home|play|newGame|cards|patterns|pastGames` — open that screen, for screenshots.
+    /// Add `-demoPastGames list` to use the sample data; this switch then picks the screen.
+    static var screen: String? {
+        #if DEBUG
+        return UserDefaults.standard.string(forKey: "demoScreen")
+        #else
+        return nil
+        #endif
+    }
+
     private static var usedSheetImage = false
 
     /// Hands out the demo sheet photo once.

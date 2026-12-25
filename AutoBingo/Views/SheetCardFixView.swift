@@ -60,7 +60,7 @@ struct SheetCardFixView: View {
                         Button("Yellow squares are right", systemImage: "checkmark") { uncertainCells = [] }
                             .font(.subheadline)
                     }
-                    BoardIssueList(board: board)
+                    BoardIssueList(board: board, hasUncertainCells: !uncertainCells.isEmpty)
                 }
                 .padding()
             }

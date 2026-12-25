@@ -76,12 +76,16 @@ struct BoardNumbersEditor: View {
 /// What's left to fix on a card, or "Looks good".
 struct BoardIssueList: View {
     let board: BingoBoard
+    /// Yellow squares still to check: "Looks good" waits until there are none.
+    let hasUncertainCells: Bool
 
     var body: some View {
         let issues = board.issues
         if issues.isEmpty {
-            Label("Looks good", systemImage: "checkmark.circle.fill")
-                .foregroundStyle(.success)
+            if !hasUncertainCells {
+                Label("Looks good", systemImage: "checkmark.circle.fill")
+                    .foregroundStyle(.success)
+            }
         } else {
             VStack(alignment: .leading, spacing: 6) {
                 ForEach(issues, id: \.self) { issue in

@@ -142,10 +142,36 @@ struct RuleDraft {
 }
 
 /// Choose the winning pattern, where it can appear, how many times, and the free center.
+/// The same screen also makes and edits saved patterns (`Mode.pattern`), with a name field and
+/// Save in place of the game's free-center switch.
 struct RuleSetupView: View {
+    enum Mode {
+        /// Edit the current game's rule (the original use).
+        case gameRule
+        /// Make or edit a named pattern. `onSave` returns false to keep the screen open,
+        /// for example when the name is taken.
+        case pattern(title: String, initial: WinningRule, onSave: (WinningRule) -> Bool)
+    }
+
+    var mode: Mode = .gameRule
+
     @Environment(GameStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State private var draft = RuleDraft()
+    @State private var name = ""
+    @State private var nameRefused = false
+
+    private var isPatternMode: Bool {
+        if case .pattern = mode { return true }
+        return false
+    }
+
+    private var title: String {
+        if case .pattern(let title, _, _) = mode { return title }
+        return "Winning rule"
+    }
+
+    private var trimmedName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
     @State private var freeCenter = true
     @State private var showingSave = false
     @State private var showingReplace = false
@@ -160,16 +186,34 @@ struct RuleSetupView: View {
         let required = rule.occurrence.requiredCount(outOf: total)
 
         NavigationStack {
-            Form {
-                Section {
-                    Toggle("Free center square", isOn: $freeCenter)
-                } footer: {
-                    Text("When on, the center starts marked. When off, it's marked only when its number is called.")
+                        Form {
+                if isPatternMode {
+                    Section {
+                        TextField("Name", text: $name)
+                            .font(.title3.weight(.semibold))
+                            .onChange(of: name) { nameRefused = false }
+                    } header: {
+                        Text("Name")
+                    } footer: {
+                        if nameRefused {
+                            Text("Another of your patterns already has that name.")
+                                .foregroundStyle(.warning)
+                        }
+                    }
+                } else {
+                    Section {
+                        Toggle("Free center square", isOn: $freeCenter)
+                    } footer: {
+                        Text("When on, the center starts marked. When off, it's marked only when its number is called.")
+                    }
                 }
 
                 Section("Pattern") {
                     NavigationLink {
-                        PatternPickerView(current: rule) { picked in draft = RuleDraft(rule: picked) }
+                        PatternPickerView(current: rule) { picked in
+                            draft = RuleDraft(rule: picked)
+                            if isPatternMode { name = picked.name }
+                        }
                     } label: {
                         currentPatternRow(rule)
                     }
@@ -191,28 +235,44 @@ struct RuleSetupView: View {
                     summary(total: total, required: required)
                 }
 
-                saveSection(rule: rule, canSave: total > 0 && required <= total)
+                                if !isPatternMode {
+                    saveSection(rule: rule, canSave: total > 0 && required <= total)
+                }
             }
-            .navigationTitle("Winning rule")
+            .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
                 }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") {
-                        store.game.rule = rule
-                        store.game.freeCenter = freeCenter
-                        dismiss()
+                                ToolbarItem(placement: .confirmationAction) {
+                    if case .pattern(_, _, let onSave) = mode {
+                        Button("Save") {
+                            var named = rule
+                            named.name = trimmedName
+                            if onSave(named) { dismiss() } else { nameRefused = true }
+                        }
+                        .disabled(total == 0 || required > total || trimmedName.isEmpty)
+                    } else {
+                        Button("Done") {
+                            store.game.rule = rule
+                            store.game.freeCenter = freeCenter
+                            dismiss()
+                        }
+                        .disabled(total == 0 || required > total)
                     }
-                    .disabled(total == 0 || required > total)
                 }
             }
             .onAppear {
                 guard !hasLoaded else { return }
-                hasLoaded = true
-                draft = RuleDraft(rule: store.game.rule)
-                freeCenter = store.game.freeCenter
+                                hasLoaded = true
+                if case .pattern(_, let initial, _) = mode {
+                    draft = RuleDraft(rule: initial)
+                    name = initial.name
+                } else {
+                    draft = RuleDraft(rule: store.game.rule)
+                    freeCenter = store.game.freeCenter
+                }
             }
             .alert("Save pattern", isPresented: $showingSave) {
                 TextField("Name", text: $saveName)

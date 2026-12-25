@@ -1,0 +1,449 @@
+import BingoKit
+import SwiftUI
+
+/// The game screen: every board in play at a glance (closest to winning first), the chosen board
+/// big, the 75 numbers with the called ones lit, and a call bar always within thumb reach.
+/// The screen stays awake only while this screen is open.
+struct PlayView: View {
+    @Environment(GameStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var selectedBoardID: UUID?
+    @State private var showingKeypad = false
+    @State private var showingRule = false
+    @State private var confirmingEnd = false
+    @State private var wantsCamera = false
+    @State private var wantsLibrary = false
+    /// Set while the keypad closes, so the camera opens only once it's gone.
+    @State private var cameraAfterKeypad = false
+    @State private var photoToConfirm: PendingPhoto?
+    /// Winning boards whose BINGO screen was already closed, so it doesn't pop up again.
+    @State private var acknowledgedWinners: Set<UUID> = []
+
+    private var game: BingoGame { store.game }
+
+    /// Boards in play, closest to winning first (ties keep their order).
+    private var sortedBoards: [BingoBoard] {
+        game.activeBoards.enumerated().sorted { a, b in
+            let pa = game.progress(for: a.element), pb = game.progress(for: b.element)
+            if pa.isWinner != pb.isWinner { return pa.isWinner }
+            if pa.cellsAway != pb.cellsAway { return pa.cellsAway < pb.cellsAway }
+            return a.offset < b.offset
+        }
+        .map(\.element)
+    }
+
+    private var selectedBoard: BingoBoard? {
+        let boards = sortedBoards
+        return boards.first { $0.id == selectedBoardID } ?? boards.first
+    }
+
+    private var winnerIDs: Set<UUID> { Set(game.winningBoards.map(\.id)) }
+    private var showingBingo: Bool { !winnerIDs.isEmpty && !winnerIDs.isSubset(of: acknowledgedWinners) }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 12) {
+                    ruleChip
+                    if game.activeBoards.isEmpty {
+                        ContentUnavailableView("No cards in play", systemImage: "square.grid.3x3",
+                                               description: Text("End this game and start a new one to pick cards."))
+                    } else {
+                        miniBoards
+                        if let board = selectedBoard {
+                            BoardCardView(board: board,
+                                          marked: game.markedCells(on: board),
+                                          progress: game.progress(for: board),
+                                          lastCall: game.lastCall)
+                        }
+                    }
+                    CalledNumbersBoard(called: game.calledNumbers, last: game.lastCall)
+                }
+                .padding(.horizontal)
+                .padding(.bottom, 8)
+                .animation(.default, value: game.calls)
+            }
+            .background(Color(.systemGroupedBackground))
+            .safeAreaInset(edge: .bottom) { callBar }
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    // An HStack, not a Label: toolbars show only a Label's icon.
+                    Button { dismiss() } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: "pause.fill").accessibilityHidden(true)
+                            Text("Pause")
+                        }
+                    }
+                }
+                ToolbarItem(placement: .principal) {
+                    HStack(spacing: 4) {
+                        Image(systemName: "sun.max").accessibilityHidden(true)
+                        Text("Screen stays awake").lineLimit(1).fixedSize()
+                    }
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 4)
+                        .background(Capsule().fill(Color(.tertiarySystemFill)))
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("End", role: .destructive) { confirmingEnd = true }
+                        .tint(.red)
+                }
+            }
+            .confirmationDialog("End this game?", isPresented: $confirmingEnd, titleVisibility: .visible) {
+                Button("End game", role: .destructive) {
+                    store.endGame()
+                    dismiss()
+                }
+                Button("Keep playing", role: .cancel) {}
+            } message: {
+                if PastGame(finishing: game) != nil {
+                    Text("It's saved to Past games with its \(game.calls.count) called numbers.")
+                } else {
+                    Text("Nothing has been called yet, so there's nothing to save.")
+                }
+            }
+            .sheet(isPresented: $showingKeypad, onDismiss: {
+                if cameraAfterKeypad {
+                    cameraAfterKeypad = false
+                    wantsCamera = true
+                }
+            }) {
+                CallKeypad { cameraAfterKeypad = true }
+                    .presentationDetents([.medium])
+            }
+            .sheet(isPresented: $showingRule) { RuleSetupView() }
+            .sheet(item: $photoToConfirm) { CallConfirmationView(photo: $0.photo) }
+            .photoCaptureFlow(camera: $wantsCamera, library: $wantsLibrary) { photo in
+                store.lastCallPhoto = photo
+                photoToConfirm = PendingPhoto(photo: photo)
+            }
+            .overlay {
+                if showingBingo {
+                    BingoTakeover(winners: game.winningBoards) {
+                        acknowledgedWinners.formUnion(winnerIDs)
+                    }
+                    .transition(.opacity)
+                }
+            }
+            .animation(.default, value: showingBingo)
+            // A strong buzz instead of a sound: bingo rooms are quiet and the player must claim it.
+            .sensoryFeedback(.success, trigger: showingBingo) { _, isShowing in isShowing }
+            .onAppear {
+                UIApplication.shared.isIdleTimerDisabled = true
+                if let image = DemoLaunch.callImage {
+                    let photo = CroppedPhoto(original: image)
+                    store.lastCallPhoto = photo
+                    photoToConfirm = PendingPhoto(photo: photo)
+                }
+            }
+            .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
+        }
+    }
+
+    private var ruleChip: some View {
+        Button { showingRule = true } label: {
+            HStack(spacing: 6) {
+                Text(game.rule.name)
+                Text("·")
+                Text(game.freeCenter ? "free center" : "no free center")
+                Image(systemName: "chevron.right").font(.caption2.weight(.bold))
+            }
+            .font(.subheadline.weight(.semibold))
+            .padding(.horizontal, 14)
+            .padding(.vertical, 7)
+            .background(Capsule().fill(Color.accentColor.opacity(0.12)))
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(Color.accentColor)
+        .accessibilityHint("Change the winning rule")
+    }
+
+    private var miniBoards: some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
+            ForEach(sortedBoards) { board in
+                MiniBoardButton(board: board, isSelected: board.id == selectedBoard?.id) {
+                    selectedBoardID = board.id
+                }
+            }
+        }
+    }
+
+    private var callBar: some View {
+        VStack(spacing: 8) {
+            if let feedback = store.callFeedback {
+                Label(feedback.message, systemImage: feedback.isWarning ? "exclamationmark.triangle" : "checkmark.circle")
+                    .font(.footnote)
+                    .foregroundStyle(feedback.isWarning ? Color.warning : .secondary)
+                    .lineLimit(1)
+            }
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("Last call")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Text(game.lastCall.map(BingoColumn.label(for:)) ?? "–")
+                        .font(.system(size: 34, weight: .heavy, design: .rounded).monospacedDigit())
+                        .contentTransition(.numericText())
+                }
+                .accessibilityElement(children: .combine)
+                Spacer()
+                Button { store.undoLastCall() } label: {
+                    Image(systemName: "arrow.uturn.backward")
+                        .font(.title3.weight(.semibold))
+                        .frame(width: 48, height: 48)
+                        .background(Circle().fill(Color(.tertiarySystemFill)))
+                }
+                .buttonStyle(.plain)
+                .disabled(game.calls.isEmpty)
+                .accessibilityLabel("Undo last call")
+
+                Button { showingKeypad = true } label: {
+                    Image(systemName: "circle.grid.3x3.fill")
+                        .font(.title3)
+                        .frame(width: 48, height: 48)
+                        .background(Circle().fill(Color(.tertiarySystemFill)))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Type a number")
+
+                Button { wantsCamera = true } label: {
+                    Image(systemName: "camera.fill")
+                        .font(.title2)
+                        .foregroundStyle(.white)
+                        .frame(width: 68, height: 68)
+                        .background(Circle().fill(Color.accentColor))
+                        .shadow(color: Color.accentColor.opacity(0.35), radius: 8, y: 3)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Photograph the screen")
+            }
+        }
+        .padding(.horizontal)
+        .padding(.top, 10)
+        .padding(.bottom, 6)
+        .background(.bar)
+    }
+}
+
+/// A small board for the at-a-glance row: name, how close it is, and its marks.
+private struct MiniBoardButton: View {
+    let board: BingoBoard
+    let isSelected: Bool
+    let action: () -> Void
+    @Environment(GameStore.self) private var store
+
+    var body: some View {
+        let progress = store.game.progress(for: board)
+        let marked = store.game.markedCells(on: board)
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Text(board.name).fontWeight(.semibold).lineLimit(1)
+                    Spacer(minLength: 2)
+                    Text(status(progress))
+                        .fontWeight(progress.cellsAway <= 1 ? .bold : .regular)
+                        .foregroundStyle(statusColor(progress))
+                }
+                .font(.caption2)
+                FiveByFiveGrid(showsHeader: false, spacing: 2) { cell in
+                    RoundedRectangle(cornerRadius: 2.5)
+                        .fill(fill(cell, marked: marked, progress: progress))
+                        .overlay {
+                            if progress.highlightCells.contains(cell) && !marked.contains(cell) && !progress.isWinner {
+                                RoundedRectangle(cornerRadius: 2.5).strokeBorder(Color.orange, lineWidth: 1.5)
+                            }
+                        }
+                        .aspectRatio(1, contentMode: .fit)
+                }
+            }
+            .padding(8)
+            .background(RoundedRectangle(cornerRadius: 14).fill(Color(.secondarySystemGroupedBackground)))
+            .overlay(RoundedRectangle(cornerRadius: 14)
+                .strokeBorder(isSelected ? Color.accentColor : .clear, lineWidth: 2))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(board.name), \(status(progress))")
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    private func fill(_ cell: Cell, marked: Set<Cell>, progress: RuleProgress) -> Color {
+        if progress.isWinner && progress.winningCells.contains(cell) { return .success }
+        if marked.contains(cell) { return .accentColor }
+        return Color(.tertiarySystemFill)
+    }
+
+    private func status(_ progress: RuleProgress) -> String {
+        if board.isEmpty { return "empty" }
+        if progress.isWinner { return "BINGO" }
+        return "\(progress.cellsAway) to go"
+    }
+
+    private func statusColor(_ progress: RuleProgress) -> Color {
+        if progress.isWinner { return .success }
+        return progress.cellsAway <= 1 ? .orange : .secondary
+    }
+}
+
+/// All 75 numbers, five rows of fifteen, with the called ones lit and the last one dark.
+struct CalledNumbersBoard: View {
+    let called: Set<Int>
+    let last: Int?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("\(called.count) called")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+            Grid(horizontalSpacing: 2, verticalSpacing: 2) {
+                ForEach(BingoColumn.allCases) { column in
+                    GridRow {
+                        ForEach(1...15, id: \.self) { offset in
+                            let number = column.rawValue * 15 + offset
+                            numberCell(number)
+                        }
+                    }
+                }
+            }
+        }
+        .padding(12)
+        .background(RoundedRectangle(cornerRadius: 16).fill(Color(.secondarySystemGroupedBackground)))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(called.count) numbers called")
+    }
+
+    private func numberCell(_ number: Int) -> some View {
+        let isCalled = called.contains(number)
+        let isLast = number == last
+        return Text("\(number)")
+            .font(.system(size: 9, weight: .semibold).monospacedDigit())
+            .minimumScaleFactor(0.6)
+            .frame(maxWidth: .infinity)
+            .aspectRatio(1, contentMode: .fit)
+            .background(RoundedRectangle(cornerRadius: 3)
+                .fill(isLast ? Color.primary : (isCalled ? Color.accentColor : Color(.tertiarySystemFill))))
+            .foregroundStyle(isLast ? Color(.systemBackground) : (isCalled ? Color.white : Color.secondary))
+    }
+}
+
+/// A B-I-N-G-O pad: pick a column, then one tap calls a number. Called numbers are crossed out.
+private struct CallKeypad: View {
+    let onMissedSome: () -> Void
+    @Environment(GameStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    @State private var column: BingoColumn = .b
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 14) {
+                Picker("Column", selection: $column) {
+                    ForEach(BingoColumn.allCases) { Text($0.letter).tag($0) }
+                }
+                .pickerStyle(.segmented)
+
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 5), spacing: 8) {
+                    ForEach(1...15, id: \.self) { offset in
+                        let number = column.rawValue * 15 + offset
+                        let isCalled = store.game.calledNumbers.contains(number)
+                        Button {
+                            store.applyCall(number)
+                            dismiss()
+                        } label: {
+                            Text("\(number)")
+                                .font(.system(.title3, design: .rounded).weight(.semibold).monospacedDigit())
+                                .strikethrough(isCalled)
+                                .frame(maxWidth: .infinity, minHeight: 50)
+                                .background(RoundedRectangle(cornerRadius: 12)
+                                    .fill(isCalled ? Color(.tertiarySystemFill) : Color.accentColor.opacity(0.14)))
+                                .foregroundStyle(isCalled ? Color.secondary : Color.accentColor)
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(isCalled)
+                        .accessibilityLabel(BingoColumn.label(for: number) + (isCalled ? ", already called" : ""))
+                    }
+                }
+
+                Button {
+                    onMissedSome()
+                    dismiss()
+                } label: {
+                    Label("Missed some? Photograph the caller's board", systemImage: "tablecells")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.large)
+                Spacer(minLength: 0)
+            }
+            .padding()
+            .navigationTitle("Type a call")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+            }
+            .onAppear {
+                // Start on the last call's column.
+                if let last = store.game.lastCall, let current = BingoColumn(number: last) { column = current }
+            }
+        }
+    }
+}
+
+/// Full-screen BINGO: the winning card with its winning squares, and a reminder to go claim it.
+private struct BingoTakeover: View {
+    let winners: [BingoBoard]
+    let onClose: () -> Void
+    @Environment(GameStore.self) private var store
+
+    var body: some View {
+        ZStack {
+            Color(red: 0.04, green: 0.16, blue: 0.29).ignoresSafeArea()
+            VStack(spacing: 16) {
+                Image(systemName: "star.fill")
+                    .font(.system(size: 52))
+                    .foregroundStyle(.yellow)
+                Text("BINGO!")
+                    .font(.system(size: 52, weight: .black, design: .rounded))
+                    .foregroundStyle(.yellow)
+                Text(winners.map(\.name).joined(separator: " & "))
+                    .font(.title3.weight(.semibold))
+                if let board = winners.first {
+                    let progress = store.game.progress(for: board)
+                    let marked = store.game.markedCells(on: board)
+                    FiveByFiveGrid(showsHeader: false, spacing: 4) { cell in
+                        let isWin = progress.winningCells.contains(cell)
+                        Text(board[cell].map(String.init) ?? (cell.isCenter ? "FREE" : ""))
+                            .font(.system(size: cell.isCenter && board[cell] == nil ? 9 : 14, weight: .bold).monospacedDigit())
+                            .frame(maxWidth: .infinity)
+                            .aspectRatio(1, contentMode: .fit)
+                            .background(RoundedRectangle(cornerRadius: 6)
+                                .fill(isWin ? Color.yellow : (marked.contains(cell) ? Color.white.opacity(0.25) : Color.white.opacity(0.08))))
+                            .foregroundStyle(isWin ? Color.black : Color.white)
+                    }
+                    .frame(width: 230)
+                    .accessibilityHidden(true)
+                }
+                Text("Go claim it now. Shout BINGO and show the host your card.")
+                    .font(.body)
+                    .multilineTextAlignment(.center)
+                    .foregroundStyle(.white.opacity(0.85))
+                    .frame(maxWidth: 300)
+                Button(action: onClose) {
+                    Text("I claimed it")
+                        .font(.headline)
+                        .frame(maxWidth: .infinity, minHeight: 52)
+                        .background(RoundedRectangle(cornerRadius: 14).fill(Color.yellow))
+                        .foregroundStyle(.black)
+                }
+                .buttonStyle(.plain)
+                Button("Keep playing", action: onClose)
+                    .foregroundStyle(.white.opacity(0.85))
+                    .frame(minHeight: 44)
+            }
+            .padding(32)
+            .foregroundStyle(.white)
+        }
+    }
+}

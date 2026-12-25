@@ -8,6 +8,7 @@ struct GroupEditorView: View {
     @Environment(GameStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State private var confirmingDelete = false
+    @State private var openBoardID: UUID?
 
     var body: some View {
         let game = store.game
@@ -15,10 +16,28 @@ struct GroupEditorView: View {
         let members = game.boards(in: group)
         let others = game.boards.filter { !group.contains($0.id) }
 
+        let needsReview = store.boardsNeedingReview(in: group)
+
         List {
             Section {
                 TextField("Group name", text: $group.name)
                     .font(.title3.weight(.semibold))
+            }
+
+            if !needsReview.isEmpty {
+                Section {
+                    Label {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(needsReview.count == 1 ? "1 card needs review" : "\(needsReview.count) cards need review")
+                                .fontWeight(.semibold)
+                            Text("Check \(needsReview.map(reviewNote).formatted(.list(type: .and))) before you play, so no number is missed.")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                        }
+                    } icon: {
+                        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.warning)
+                    }
+                }
             }
 
             Section {
@@ -57,6 +76,12 @@ struct GroupEditorView: View {
         }
         .navigationTitle(group.name)
         .navigationBarTitleDisplayMode(.inline)
+        .navigationDestination(item: $openBoardID) { id in
+            @Bindable var store = store
+            if let index = store.game.boards.firstIndex(where: { $0.id == id }) {
+                BoardEditorView(board: $store.game.boards[index])
+            }
+        }
         .confirmationDialog("Delete \(group.name)?", isPresented: $confirmingDelete, titleVisibility: .visible) {
             Button("Delete group", role: .destructive) {
                 let id = group.id
@@ -79,7 +104,7 @@ struct GroupEditorView: View {
             }
             .disabled(isEmpty)
             if state != .playingWithOthers {
-                Button("Add to boards playing", systemImage: "plus.circle") {
+                Button("Add to cards playing", systemImage: "plus.circle") {
                     store.game.playGroup(id: group.id, replacingActive: false)
                 }
                 .disabled(isEmpty)
@@ -108,7 +133,30 @@ struct GroupEditorView: View {
         }
     }
 
+    /// "Board 5 (2 squares)", for the review banner.
+    private func reviewNote(_ board: BingoBoard) -> String {
+        if board.isEmpty { return "\(board.name) (empty)" }
+        let count = store.reviewCount(for: board)
+        return "\(board.name) (\(count) square\(count == 1 ? "" : "s"))"
+    }
+
+    /// Tapping the row puts the card in or out of the group; the button at its end opens the card.
     private func memberRow(_ board: BingoBoard, included: Bool) -> some View {
+        HStack(spacing: 12) {
+            membershipButton(board, included: included)
+            Button { openBoardID = board.id } label: {
+                Image(systemName: "info.circle")
+                    .font(.title3)
+                    .foregroundStyle(Color.accentColor)
+                    .frame(minWidth: 32, minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Open \(board.name)")
+        }
+    }
+
+    private func membershipButton(_ board: BingoBoard, included: Bool) -> some View {
         Button {
             withAnimation { store.game.setBoard(board.id, inGroup: group.id, !included) }
         } label: {

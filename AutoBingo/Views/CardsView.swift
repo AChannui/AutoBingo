@@ -1,0 +1,167 @@
+import BingoKit
+import SwiftUI
+
+/// Add and manage saved cards: scan a sheet of 6, scan or type single cards, make and edit
+/// groups, and check every card. Groups and cards show whether they're ready to play.
+struct CardsView: View {
+    @Environment(GameStore.self) private var store
+    @State private var path: [BoardsRoute] = []
+    @State private var sheetPhoto: CroppedPhoto?
+    @State private var boardToDelete: BingoBoard?
+    @State private var openRoute: BoardsRoute?
+
+    private var game: BingoGame { store.game }
+
+    var body: some View {
+        @Bindable var store = store
+
+        List {
+            Section {
+                PhotoCaptureButtons(cameraTitle: "Take photo of a sheet", libraryTitle: "Choose a sheet photo") {
+                    sheetPhoto = $0
+                }
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
+            } header: {
+                Text("Sheet of 6")
+            } footer: {
+                Text("One photo of 6 cards, 3 on the left and 3 on the right. Each column of 3 becomes a group.")
+            }
+
+            Section {
+                BulkScanButtons { photos in store.addBoards(from: photos) }
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
+                Button("Type one in", systemImage: "keyboard") {
+                    let board = BingoBoard(name: store.game.nextBoardName())
+                    store.game.addBoard(board)
+                    openRoute = .board(board.id)
+                }
+            } header: {
+                Text("Single cards")
+            } footer: {
+                Text("Photograph cards one after another, or pick several photos at once.")
+            }
+
+            Section {
+                ForEach(game.groups) { group in
+                    NavigationLink(value: BoardsRoute.group(group.id)) { GroupStatusRow(group: group) }
+                }
+                Button("New group", systemImage: "folder.badge.plus") {
+                    let id = store.game.addGroup(name: store.game.nextGroupName(), boardIDs: [])
+                    openRoute = .group(id)
+                }
+            } header: {
+                Text("Groups")
+            } footer: {
+                Text("Tap a group to rename it, pick its cards, or play it. A card can be in more than one group.")
+            }
+
+            Section("All cards (\(game.boards.count))") {
+                if game.boards.isEmpty {
+                    Text("No cards yet. Scan a sheet or a single card above.")
+                        .foregroundStyle(.secondary)
+                }
+                ForEach(game.boards) { board in
+                    NavigationLink(value: BoardsRoute.board(board.id)) {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(board.name)
+                                let groups = game.groups(containing: board.id).map(\.name)
+                                if !groups.isEmpty {
+                                    Text(groups.joined(separator: ", "))
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                        .lineLimit(1)
+                                }
+                            }
+                            Spacer()
+                            BoardStatusLabel(board: board)
+                        }
+                    }
+                    .swipeActions {
+                        Button("Delete", systemImage: "trash", role: .destructive) { boardToDelete = board }
+                    }
+                }
+            }
+        }
+        .navigationTitle("Cards")
+        .navigationDestination(item: $openRoute) { destination(for: $0) }
+        .navigationDestination(for: BoardsRoute.self) { destination(for: $0) }
+        .sheet(item: $sheetPhoto) { SheetReviewView(photo: $0) }
+        .confirmationDialog(
+            "Delete \(boardToDelete?.name ?? "card")?",
+            isPresented: Binding(get: { boardToDelete != nil }, set: { if !$0 { boardToDelete = nil } }),
+            titleVisibility: .visible,
+            presenting: boardToDelete
+        ) { board in
+            Button("Delete card", role: .destructive) { store.removeBoard(id: board.id) }
+        } message: { _ in
+            Text("Its numbers and photo will be removed from the phone.")
+        }
+        .task {
+            BoardPhotoStore.removePhotos(except: store.game.boards.map(\.id))
+            let demoPhotos = DemoLaunch.takeBulkBoardImages()
+            if !demoPhotos.isEmpty { store.addBoards(from: demoPhotos.map { CroppedPhoto(original: $0) }) }
+            if let image = DemoLaunch.takeSheetImage() { sheetPhoto = CroppedPhoto(original: image) }
+            if DemoLaunch.shouldOpenDemoBoard() {
+                if store.game.boards.isEmpty { store.game.addBoard(BingoBoard(name: "Board 1"), active: true) }
+                if let first = store.game.boards.first { openRoute = .board(first.id) }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func destination(for route: BoardsRoute) -> some View {
+        @Bindable var store = store
+        switch route {
+        case .board(let id):
+            if let index = store.game.boards.firstIndex(where: { $0.id == id }) {
+                BoardEditorView(board: $store.game.boards[index])
+            }
+        case .group(let id):
+            if let index = store.game.groups.firstIndex(where: { $0.id == id }) {
+                GroupEditorView(group: $store.game.groups[index])
+            }
+        }
+    }
+}
+
+/// A group's name, size and whether its cards are ready to play.
+private struct GroupStatusRow: View {
+    let group: BoardGroup
+    @Environment(GameStore.self) private var store
+
+    var body: some View {
+        let count = store.game.boards(in: group).count
+        let needsReview = store.boardsNeedingReview(in: group).count
+        HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(group.name)
+                Text("\(count) card\(count == 1 ? "" : "s")")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            GroupReviewBadge(cardCount: count, needsReview: needsReview)
+        }
+    }
+}
+
+/// "Ready" or "N needs review" for a group.
+struct GroupReviewBadge: View {
+    let cardCount: Int
+    let needsReview: Int
+
+    var body: some View {
+        if cardCount == 0 {
+            Text("Empty").foregroundStyle(.secondary)
+        } else if needsReview == 0 {
+            Label("Ready", systemImage: "checkmark.circle.fill")
+                .foregroundStyle(.success)
+        } else {
+            Label("\(needsReview) needs review", systemImage: "exclamationmark.triangle.fill")
+                .foregroundStyle(.warning)
+        }
+    }
+}
