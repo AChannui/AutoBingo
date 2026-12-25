@@ -141,14 +141,17 @@ final class GameStore {
         case .added:
             undoneCalls = []
             let hits = game.boards(containing: number).map(\.name)
-            callFeedback = CallFeedback(
-                message: hits.isEmpty ? "\(label) — not on your boards" : "\(label) — on \(hits.joined(separator: ", "))",
-                isWarning: false
-            )
+            if hits.isEmpty {
+                callFeedback = CallFeedback(message: "Miss: \(label) isn't on your cards", kind: .miss)
+            } else {
+                // More than three names don't fit on the line.
+                let cards = hits.count > 3 ? "\(hits.count) cards" : hits.formatted(.list(type: .and))
+                callFeedback = CallFeedback(message: "Hit! \(label) is on \(cards)", kind: .hit)
+            }
         case .duplicate:
-            callFeedback = CallFeedback(message: "\(label) was already called", isWarning: true)
+            callFeedback = CallFeedback(message: "\(label) was already called", kind: .warning)
         case .invalid:
-            callFeedback = CallFeedback(message: "That isn't a valid bingo number", isWarning: true)
+            callFeedback = CallFeedback(message: "That isn't a valid bingo number", kind: .warning)
         }
         return result
     }
@@ -166,14 +169,14 @@ final class GameStore {
         if removed > 0 { parts.append("\(removed) removed") }
         callFeedback = CallFeedback(
             message: "Updated from photo — \(numbers.count) called" + (parts.isEmpty ? ", no changes" : " (\(parts.joined(separator: ", ")))"),
-            isWarning: false
+            kind: .info
         )
     }
 
     func undoLastCall() {
         if let undone = game.undoLastCall() {
             undoneCalls.append(undone)
-            callFeedback = CallFeedback(message: "Removed \(BingoColumn.label(for: undone))", isWarning: false)
+            callFeedback = CallFeedback(message: "Removed \(BingoColumn.label(for: undone))", kind: .info)
         }
     }
 
@@ -182,7 +185,7 @@ final class GameStore {
         while let number = undoneCalls.popLast() {
             // Skip a number called again some other way since it was undone.
             if game.call(number) == .added {
-                callFeedback = CallFeedback(message: "Put back \(BingoColumn.label(for: number))", isWarning: false)
+                callFeedback = CallFeedback(message: "Put back \(BingoColumn.label(for: number))", kind: .info)
                 return
             }
         }
@@ -296,8 +299,18 @@ struct ScannedCard {
 }
 
 struct CallFeedback: Equatable {
+    enum Kind {
+        /// The number is on at least one card in play.
+        case hit
+        /// The number was called but isn't on any card in play.
+        case miss
+        case info
+        case warning
+    }
+
     let message: String
-    let isWarning: Bool
+    let kind: Kind
+    var isWarning: Bool { kind == .warning }
 }
 
 extension GameStore {

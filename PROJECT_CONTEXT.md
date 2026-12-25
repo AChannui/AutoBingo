@@ -44,6 +44,7 @@ AutoBingo/                     the iPhone app
 │   ├── StatusColors.swift       .success / .warning colors readable in light and dark mode
 │   ├── BoardPhotoStore.swift    CroppedPhoto, and each board's photo saved on the phone
 │   ├── PhotoLibrarySaver.swift  saves camera photos to the Photos app
+│   ├── GameHaptics.swift        the hit, one-away and bingo buzzes
 │   ├── DemoLaunch.swift         debug-only launch switches used by dev.sh
 │   └── UIImage+Vision.swift     pixels and rotation for Vision
 └── Views/
@@ -108,7 +109,7 @@ Use `dev.sh` from the repo root. Last checked with Xcode 27.2.
 
 | Command | What it does |
 |---|---|
-| `./dev.sh test` | All tests. 97 pass: 51 rules, 46 recognition (about 35 seconds for recognition) |
+| `./dev.sh test` | All tests. 120 pass: 74 rules, 46 recognition (about 35 seconds for recognition) |
 | `./dev.sh build` / `run` | Build, or build and launch, in the simulator (iPhone 16 Pro unless `SIM_NAME` is set) |
 | `./dev.sh screenshot [out.png]` | Save a picture of the simulator |
 | `./dev.sh photos` | Add `TestPhotos/` to the simulator's Photos |
@@ -248,6 +249,9 @@ caller's-board photos or saving photos to the Photos app. `README.md` covers all
 
 Newest first. Add a line when you finish a piece of work.
 
+- **2026-12-25**: Separate buzzes for a hit, one away and bingo, a clear Hit/Miss line after each
+  call, and a "Keep open" switch on the keypad. The buzzes can only be
+  felt on a real iPhone.
 - **2026-12-25**: UI overhaul ("C home + B play" design): new Home, Play, New game, Cards and Patterns
   screens, pause/resume, BINGO takeover, pattern favorites and editing, persistent review status,
   numpad, choose call photos from Photos, tap-to-call, Undo/Redo. Design rules written up in

@@ -28,6 +28,9 @@ public struct RuleProgress: Hashable, Sendable {
 
     /// Roughly how many more numbers this board needs (0 when it has won).
     public var cellsAway: Int { isWinner ? 0 : missingCells.count }
+
+    /// One more number wins. Never true for a rule asking for more placements than there are.
+    public var isOneAway: Bool { requiredPlacements <= totalPlacements && cellsAway == 1 }
 }
 
 /// Pure bingo logic: no UI, no camera, easy to unit test.

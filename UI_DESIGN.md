@@ -11,7 +11,7 @@ and the changes made while building it.
    Light and dark mode both follow the phone's setting.
 2. **Built for a bingo room.** One hand, quick glances, often dim light. The things you need
    during a game sit at the bottom of the screen, within thumb reach, and are big.
-3. **Quiet.** No sounds. A win is a strong buzz and a full-screen message; the player still has
+3. **Quiet.** No sounds. A win is a long, building buzz and a full-screen message; the player still has
    to go and claim it.
 4. **Photo first, typing second.** Most calls come from a photo. Typing, tapping a number and a
    photo of the caller's board are there to fill gaps, not to compete with the camera.
@@ -90,7 +90,8 @@ the app. `BoardEditorView`, `BoardStatusLabel` and `PendingPhoto` in those files
    - The camera button is the biggest thing on screen (68 pt, accent fill, white icon).
    - Undo and Redo share one capsule in the usual order and never move. Redo is greyed out until
      something is undone; Undo is greyed out with no calls.
-   - A one-line feedback message sits above the bar ("I-22 — on Board 1, Board 3").
+   - A one-line result sits above the bar: a green **Hit!** ("Hit! I-22 is on Board 1 and Board 3")
+     or a grey **Miss** ("Miss: N-37 isn't on your cards"). Undo and other messages are plain text.
 
 ### Lists and forms
 - Grouped `List` with section headers and a footer sentence that explains the section.
@@ -115,6 +116,9 @@ the app. `BoardEditorView`, `BoardStatusLabel` and `PendingPhoto` in those files
    - **B-I-N-G-O**: pick a column, tap the number. Called numbers are struck through.
    - **Numpad**: type the digits, see "I-22", tap Call. Numbers over 75 or already called are
      refused with a short reason.
+   - **Keep open** (top left, off by default, remembered) leaves the keypad up after each call for
+     fast games. The hit or miss line and an Undo button then show in the keypad too. A bingo
+     still closes it, so the BINGO screen is never covered.
    - Below either: "Missed some? Scan the board" (photo of the caller's board) and a Photos button.
 5. **Undo / Redo** in the call bar. Redo clears when a new number is called.
 
@@ -128,8 +132,15 @@ the app. `BoardEditorView`, `BoardStatusLabel` and `PendingPhoto` in those files
 - When a board wins, a full-screen navy **BINGO takeover**: yellow star and "BINGO!", the board
   name, the card with winning squares in yellow, "Go claim it now. Shout BINGO and show the host
   your card.", a yellow **I claimed it** button and a plain **Keep playing**.
-- Haptic only: `.sensoryFeedback(.success)`. Closing it marks those winners as seen so it doesn't
-  come back for the same win.
+- Haptic only, no sound. Closing it marks those winners as seen so it doesn't come back for the
+  same win. If the win is undone (a mistyped number), a later win on that card shows again.
+
+### Buzzes
+Each one feels different, so it can be told apart without looking (`GameHaptics`):
+- **Hit**: one light tap. A miss doesn't buzz.
+- **One away**: a double knock, once, when a card gets to one number from winning.
+- **Bingo**: a drumroll, three thumps and a long fading rumble, about 2 seconds.
+Only the biggest one plays for a call, and Undo is silent.
 
 ### Screen awake
 - `isIdleTimerDisabled` is on only while the play screen is open, and off again on Pause, End or

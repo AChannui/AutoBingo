@@ -303,6 +303,16 @@ public struct BingoGame: Codable, Hashable, Sendable {
         activeBoards.filter { progress(for: $0).isWinner }
     }
 
+    /// Boards in play that are one number from winning now but weren't with these earlier calls,
+    /// so the app can buzz once as a board gets close and not again on every call after.
+    public func boardsNewlyOneAway(since earlierCalls: [Int]) -> [BingoBoard] {
+        let earlier = Set(earlierCalls)
+        return activeBoards.filter { board in
+            let before = BingoEngine.evaluate(rule, board: board, called: earlier, freeCenter: freeCenter)
+            return progress(for: board).isOneAway && !before.isOneAway && !before.isWinner
+        }
+    }
+
     /// Boards in play that have this number somewhere on them.
     public func boards(containing number: Int) -> [BingoBoard] {
         activeBoards.filter { !$0.cells(containing: number).isEmpty }

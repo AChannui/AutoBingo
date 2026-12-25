@@ -19,6 +19,7 @@ struct PlayView: View {
     @State private var photoToConfirm: PendingPhoto?
     /// Winning boards whose BINGO screen was already closed, so it doesn't pop up again.
     @State private var acknowledgedWinners: Set<UUID> = []
+    @State private var haptics = GameHaptics()
 
     private var game: BingoGame { store.game }
 
@@ -137,7 +138,15 @@ struct PlayView: View {
             }
             .animation(.default, value: showingBingo)
             // A strong buzz instead of a sound: bingo rooms are quiet and the player must claim it.
-            .sensoryFeedback(.success, trigger: showingBingo) { _, isShowing in isShowing }
+            .onChange(of: showingBingo) { _, isShowing in
+                guard isShowing else { return }
+                // A keypad kept open would cover the BINGO screen.
+                showingKeypad = false
+                haptics.play(.bingo)
+            }
+            .onChange(of: game.calls) { old, new in buzz(from: old, to: new) }
+            // A win taken back with Undo (a mistyped number) can be announced again later.
+            .onChange(of: winnerIDs) { _, winners in acknowledgedWinners.formIntersection(winners) }
             .onAppear {
                 UIApplication.shared.isIdleTimerDisabled = true
                 if DemoLaunch.screen == "keypad" { showingKeypad = true }
@@ -148,6 +157,18 @@ struct PlayView: View {
                 }
             }
             .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
+        }
+    }
+
+    /// Buzzes for calls that were just added, however they came in. A bingo has its own buzz, and
+    /// taking calls back is silent.
+    private func buzz(from old: [Int], to new: [Int]) {
+        let added = Set(new).subtracting(old)
+        guard !added.isEmpty, !showingBingo else { return }
+        if !game.boardsNewlyOneAway(since: old).isEmpty {
+            haptics.play(.oneAway)
+        } else if added.contains(where: { !game.boards(containing: $0).isEmpty }) {
+            haptics.play(.hit)
         }
     }
 
@@ -182,10 +203,7 @@ struct PlayView: View {
     private var callBar: some View {
         VStack(spacing: 8) {
             if let feedback = store.callFeedback {
-                Label(feedback.message, systemImage: feedback.isWarning ? "exclamationmark.triangle" : "checkmark.circle")
-                    .font(.footnote)
-                    .foregroundStyle(feedback.isWarning ? Color.warning : .secondary)
-                    .lineLimit(1)
+                CallFeedbackBanner(feedback: feedback)
             }
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 0) {
@@ -259,6 +277,49 @@ struct PlayView: View {
         .padding(.top, 10)
         .padding(.bottom, 6)
         .background(.bar)
+    }
+}
+
+/// Says what the last call did, readable at a glance: green for a hit, grey for a miss.
+private struct CallFeedbackBanner: View {
+    let feedback: CallFeedback
+
+    var body: some View {
+        Label(feedback.message, systemImage: icon)
+            .font(.subheadline.weight(feedback.kind == .info ? .regular : .semibold))
+            .lineLimit(1)
+            .minimumScaleFactor(0.75)
+            .foregroundStyle(foreground)
+            .padding(.horizontal, 12)
+            .frame(maxWidth: .infinity, minHeight: 34)
+            .background(RoundedRectangle(cornerRadius: 12).fill(background))
+            .animation(.snappy, value: feedback)
+    }
+
+    private var icon: String {
+        switch feedback.kind {
+        case .hit: "checkmark.circle.fill"
+        case .miss: "xmark.circle"
+        case .info: "info.circle"
+        case .warning: "exclamationmark.triangle"
+        }
+    }
+
+    private var foreground: Color {
+        switch feedback.kind {
+        case .hit: .white
+        case .miss: .primary
+        case .info: .secondary
+        case .warning: .warning
+        }
+    }
+
+    private var background: Color {
+        switch feedback.kind {
+        case .hit: .successFill
+        case .miss, .warning: Color(.tertiarySystemFill)
+        case .info: .clear
+        }
     }
 }
 
@@ -387,6 +448,8 @@ private struct CallKeypad: View {
     @Environment(GameStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @AppStorage("keypadStyle") private var style: KeypadStyle = .columns
+    /// For fast games: calling a number leaves the keypad up, ready for the next one.
+    @AppStorage("keepKeypadOpen") private var keepOpen = false
     @State private var column: BingoColumn = .b
     @State private var typed = ""
 
@@ -436,6 +499,9 @@ private struct CallKeypad: View {
             .navigationTitle("Type a call")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    keepOpenButton
+                }
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
             .onAppear {
@@ -445,10 +511,46 @@ private struct CallKeypad: View {
         }
     }
 
+    /// Not a button-style Toggle: in a toolbar its blue "on" shape sits inside the button's own
+    /// outline and doesn't line up. A prominent button fills the whole shape.
+    private var keepOpenButton: some View {
+        Group {
+            if keepOpen {
+                Button("Keep open") { keepOpen = false }
+                    .buttonStyle(.borderedProminent)
+            } else {
+                Button("Keep open") { keepOpen = true }
+            }
+        }
+        .accessibilityAddTraits(.isToggle)
+        .accessibilityValue(keepOpen ? "On" : "Off")
+        .accessibilityHint("Leaves the keypad up after each call")
+    }
+
+    /// Hit or miss for the last call, and Undo, as the open keypad covers the call bar.
+    private var lastResult: some View {
+        HStack(spacing: 8) {
+            CallFeedbackBanner(feedback: store.callFeedback
+                ?? CallFeedback(message: "Ready for the next number", kind: .info))
+            Button { store.undoLastCall() } label: {
+                Image(systemName: "arrow.uturn.backward")
+                    .font(.body.weight(.semibold))
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(store.game.calls.isEmpty)
+            .opacity(store.game.calls.isEmpty ? 0.3 : 1)
+            .accessibilityLabel("Undo last call")
+        }
+    }
+
     // MARK: B-I-N-G-O pad
 
     private var columnPad: some View {
         VStack(spacing: 14) {
+            if keepOpen { lastResult }
+
             Picker("Column", selection: $column) {
                 ForEach(BingoColumn.allCases) { Text($0.letter).tag($0) }
             }
@@ -491,16 +593,11 @@ private struct CallKeypad: View {
 
     private var numpad: some View {
         VStack(spacing: 8) {
-            VStack(spacing: 2) {
-                Text(typedNumber.map { (1...75).contains($0) ? BingoColumn.label(for: $0) : "\($0)" } ?? "–")
-                    .font(.system(size: 34, weight: .heavy, design: .rounded).monospacedDigit())
-                    .foregroundStyle(problem == nil ? Color.primary : Color.secondary)
-                Text(problem ?? " ")
-                    .font(.footnote)
-                    .foregroundStyle(.warning)
+            ZStack {
+                // The last result shares this spot with the number being typed, as both don't fit.
+                if keepOpen && typed.isEmpty { lastResult } else { typedDisplay }
             }
-            .frame(maxWidth: .infinity)
-            .accessibilityElement(children: .combine)
+            .frame(height: 62)
 
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
                 ForEach(1...9, id: \.self) { digitKey($0) }
@@ -525,6 +622,19 @@ private struct CallKeypad: View {
         }
     }
 
+    private var typedDisplay: some View {
+        VStack(spacing: 2) {
+            Text(typedNumber.map { (1...75).contains($0) ? BingoColumn.label(for: $0) : "\($0)" } ?? "–")
+                .font(.system(size: 34, weight: .heavy, design: .rounded).monospacedDigit())
+                .foregroundStyle(problem == nil ? Color.primary : Color.secondary)
+            Text(problem ?? " ")
+                .font(.footnote)
+                .foregroundStyle(.warning)
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
+    }
+
     private func digitKey(_ digit: Int) -> some View {
         Button {
             // Two digits at most; a third starts a new number.
@@ -545,7 +655,8 @@ private struct CallKeypad: View {
 
     private func call(_ number: Int) {
         store.applyCall(number)
-        dismiss()
+        typed = ""
+        if !keepOpen { dismiss() }
     }
 }
 

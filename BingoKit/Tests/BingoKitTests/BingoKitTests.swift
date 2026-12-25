@@ -126,6 +126,37 @@ struct MarkingTests {
         #expect(game.inactiveBoards.map(\.name) == ["B"])
     }
 
+    @Test func boardIsNewlyOneAwayOnlyOnce() {
+        let board = sampleBoard()
+        let row = (0..<5).compactMap { board[Cell(0, $0)] }
+        var game = BingoGame(boards: [board], calls: Array(row.prefix(3)))
+        #expect(game.boardsNewlyOneAway(since: []).isEmpty)  // two to go
+
+        let twoToGo = game.calls
+        game.call(row[3])
+        #expect(game.boardsNewlyOneAway(since: twoToGo).map(\.id) == [board.id])
+
+        // Another number while still one away isn't news.
+        let oneToGo = game.calls
+        game.call((1...75).first { !row.contains($0) && board.cells(containing: $0).isEmpty }!)
+        #expect(game.boardsNewlyOneAway(since: oneToGo).isEmpty)
+
+        // Winning isn't being one away, and neither is taking the win back.
+        let beforeWin = game.calls
+        game.call(row[4])
+        #expect(game.boardsNewlyOneAway(since: beforeWin).isEmpty)
+        let won = game.calls
+        game.undoLastCall()
+        #expect(game.boardsNewlyOneAway(since: won).isEmpty)
+    }
+
+    @Test func boardsOutOfPlayAreNeverOneAway() {
+        let board = sampleBoard()
+        let row = (0..<4).compactMap { board[Cell(0, $0)] }
+        let game = BingoGame(boards: [board], activeBoardIDs: [], calls: row)
+        #expect(game.boardsNewlyOneAway(since: []).isEmpty)
+    }
+
     @Test func removingABoardTakesItOutOfPlay() {
         let a = sampleBoard(name: "A"), b = sampleBoard(name: "B")
         var game = BingoGame(boards: [a, b])

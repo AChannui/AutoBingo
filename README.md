@@ -14,8 +14,10 @@ caller's screen). The app marks every board, tells you how close each one is, an
 - **Play screen**: every card in play at a glance (closest to winning first), the chosen card
   big, all 75 numbers with the called ones lit, and a call bar at the bottom: camera (touch and
   hold to choose from Photos), a B-I-N-G-O pad or numpad, and Undo/Redo. Tap a number on a card
-  or the 75-number board to call it. The screen stays awake only while playing. A win buzzes and
-  shows a full-screen BINGO reminder to go claim it.
+  or the 75-number board to call it. Each call says whether it hit or missed your
+  cards, and **Keep open** on the keypad leaves it up between calls for fast games. The screen
+  stays awake only while playing. There are different buzzes for a hit, a card that's one number
+  away and a win, which also shows a full-screen BINGO reminder to go claim it.
 - **Any number of boards**: save boards, group them, and choose which are in play.
 - **Board photos**: read all 25 numbers from a photo of a card using Apple Vision. Squares
   the app isn't sure about are highlighted so you can check them against the photo.
