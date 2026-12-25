@@ -7,6 +7,8 @@ struct BoardCardView: View {
     let marked: Set<Cell>
     let progress: RuleProgress
     let lastCall: Int?
+    /// When set, tapping a number that isn't called yet calls it (play screen only).
+    var onCall: ((Int) -> Void)?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -18,7 +20,7 @@ struct BoardCardView: View {
             }
 
             FiveByFiveGrid { cell in
-                PlayCellView(
+                let playCell = PlayCellView(
                     number: board[cell],
                     isCenter: cell.isCenter,
                     isMarked: marked.contains(cell),
@@ -26,6 +28,13 @@ struct BoardCardView: View {
                     isNeeded: !board.isEmpty && progress.highlightCells.contains(cell),
                     isLastCall: lastCall != nil && board[cell] == lastCall
                 )
+                if let onCall, let number = board[cell], !marked.contains(cell) {
+                    Button { onCall(number) } label: { playCell }
+                        .buttonStyle(.plain)
+                        .accessibilityHint("Calls this number")
+                } else {
+                    playCell
+                }
             }
         }
         .padding()

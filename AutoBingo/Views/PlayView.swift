@@ -55,10 +55,11 @@ struct PlayView: View {
                             BoardCardView(board: board,
                                           marked: game.markedCells(on: board),
                                           progress: game.progress(for: board),
-                                          lastCall: game.lastCall)
+                                          lastCall: game.lastCall,
+                                          onCall: { store.applyCall($0) })
                         }
                     }
-                    CalledNumbersBoard(called: game.calledNumbers, last: game.lastCall)
+                    CalledNumbersBoard(called: game.calledNumbers, last: game.lastCall) { store.applyCall($0) }
                 }
                 .padding(.horizontal)
                 .padding(.bottom, 8)
@@ -324,10 +325,12 @@ private struct MiniBoardButton: View {
 struct CalledNumbersBoard: View {
     let called: Set<Int>
     let last: Int?
+    /// When set, tapping a number that isn't called yet calls it.
+    var onCall: ((Int) -> Void)?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("\(called.count) called")
+            Text(onCall == nil ? "\(called.count) called" : "\(called.count) called · tap a number to call it")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
             Grid(horizontalSpacing: 2, verticalSpacing: 2) {
@@ -335,7 +338,14 @@ struct CalledNumbersBoard: View {
                     GridRow {
                         ForEach(1...15, id: \.self) { offset in
                             let number = column.rawValue * 15 + offset
-                            numberCell(number)
+                            if let onCall, !called.contains(number) {
+                                Button { onCall(number) } label: { numberCell(number) }
+                                    .buttonStyle(.plain)
+                                    .accessibilityLabel("Call \(BingoColumn.label(for: number))")
+                            } else {
+                                numberCell(number)
+                                    .accessibilityLabel(BingoColumn.label(for: number) + (called.contains(number) ? ", called" : ""))
+                            }
                         }
                     }
                 }
@@ -343,7 +353,7 @@ struct CalledNumbersBoard: View {
         }
         .padding(12)
         .background(RoundedRectangle(cornerRadius: 16).fill(Color(.secondarySystemGroupedBackground)))
-        .accessibilityElement(children: .ignore)
+        .accessibilityElement(children: onCall == nil ? .ignore : .contain)
         .accessibilityLabel("\(called.count) numbers called")
     }
 
@@ -351,10 +361,12 @@ struct CalledNumbersBoard: View {
         let isCalled = called.contains(number)
         let isLast = number == last
         return Text("\(number)")
-            .font(.system(size: 9, weight: .semibold).monospacedDigit())
+            .font(.system(size: onCall == nil ? 9 : 12, weight: .semibold).monospacedDigit())
+            .lineLimit(1)
             .minimumScaleFactor(0.6)
-            .frame(maxWidth: .infinity)
-            .aspectRatio(1, contentMode: .fit)
+            // Fifteen across leaves little width, so tappable numbers are taller to be easier to hit.
+            .frame(maxWidth: .infinity, minHeight: onCall == nil ? nil : 38)
+            .aspectRatio(onCall == nil ? 1 : nil, contentMode: .fit)
             .background(RoundedRectangle(cornerRadius: 3)
                 .fill(isLast ? Color.primary : (isCalled ? Color.accentColor : Color(.tertiarySystemFill))))
             .foregroundStyle(isLast ? Color(.systemBackground) : (isCalled ? Color.white : Color.secondary))
