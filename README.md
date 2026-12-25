@@ -23,6 +23,9 @@ caller's screen). The app marks every board, tells you how close each one is, an
 - **Winning rules**: five in a row, chosen B/I/N/G/O columns, shapes (2×2, 3×2, T, blackout
   or a custom drawn pattern) placed anywhere, at corners, or exactly as drawn, with
   "any one", "at least N" or "all" occurrences. Free center can be turned on or off.
+- **Pattern library**: pick from 24 common cruise patterns (double bingo, four corners, postage
+  stamp, picture frame, X, letters like L, T and U, crazy L/T, blackout), or save your own
+  pattern and pick it again in a later game.
 - **Near-win hints**: shows how many squares each board still needs and highlights them
   when it's close.
 - **Undo and history**: undo the last call or delete any call; the game saves automatically.

@@ -3,7 +3,7 @@
 Read this first if you're a new chat, agent or developer picking up the project. It says where
 everything is, how work gets done, what's finished and what's next.
 
-Last checked against the code: 2026-12-19, at commit `fa19c69` on `main`.
+Last checked against the code: 2026-12-24, after merging the pattern library and saved patterns into `main`.
 
 Other docs: [README.md](README.md) (features and commands), [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md)
 (design decisions, how rules and sheet reading work) and
@@ -27,7 +27,7 @@ how close each one is and announces BINGO. Everything runs on the phone, with no
 | Repo on Alex's Mac | `~/PersonalProjects/AutoBingo` |
 | GitHub | https://github.com/AChannui/AutoBingo (**public**; don't commit anything private) |
 | Branch | `main`; all changes are made on feature branches |
-| Old branches | `multi-board-photo` and `board-library`, both fully merged, local only and safe to delete |
+| Old branches | `multi-board-photo`, `board-library`, `scan-button-icon-color`, `dark-light-mode`, `pattern-library`, `saved-patterns` and `pattern-picker-fix`: all merged, local only and safe to delete |
 | To-do / feature list | Claude doc, not in the repo: https://claude.ai/artifact/WTcqLxCxzKTzytLz3NDHma ("Cruise Bingo feature ideas and todo list"). Tick items there when they're done |
 | Test photos | `TestPhotos/` on the Mac only (12 photos). Git ignores them because they're large, personal and may contain location data |
 
@@ -42,6 +42,7 @@ AutoBingo/                     the iPhone app
 ├── AutoBingoApp.swift         entry point
 ├── GameStore.swift            the one app-wide state object; saves after every change
 ├── Support/                   helpers that aren't screens
+│   ├── StatusColors.swift       .success / .warning colors readable in light and dark mode
 │   ├── BoardPhotoStore.swift    CroppedPhoto, and each board's photo saved on the phone
 │   ├── PhotoLibrarySaver.swift  saves camera photos to the Photos app
 │   ├── DemoLaunch.swift         debug-only launch switches used by dev.sh
@@ -52,11 +53,13 @@ AutoBingo/                     the iPhone app
     ├── BoardSetupView           Boards list, plus BoardEditorView and FullPhotoView
     ├── BoardNumbersEditor       5×5 typing grid shared by the board editor and Fix screen
     ├── BoardCardView, BoardGridView, GroupEditorView, RuleSetupView
+    ├── PatternPickerView        saved and cruise patterns to load into RuleSetupView
     ├── BulkScanButtons, PhotoCaptureButtons, CameraPicker, PhotoCropView
     └── SheetReviewView, SheetCardFixView    "Check the cards" and "Fix" for a sheet of 6
 BingoKit/                      Swift package, runs and tests on a Mac
 ├── Sources/BingoKit/            rules: Cell, BingoBoard, BoardGroup, PatternShape, WinningRule,
-│                                BingoEngine, BingoGame, CallParser
+│                                BingoEngine, BingoGame, CallParser, SavedPattern,
+│                                CruisePatterns (the built-in pattern library)
 ├── Sources/BingoRecognition/    photo → numbers (see section 3)
 ├── Sources/bingo-ocr/           command-line tool behind ./dev.sh ocr*
 └── Tests/                       BingoKitTests and BingoRecognitionTests
@@ -80,7 +83,8 @@ Recognition is split into a Vision step and a pure, testable step:
 | The caller's full board | `CalledBoardRecognizer` | `CalledBoardReader.swift` (`CalledBoardLayout`, `CalledBoardClassifier`) |
 
 Saved on the phone, in the app's Documents folder: `current-game.json` (all boards, groups, calls and
-the rule) and `board-photos/` (one photo and crop per board).
+the rule), `saved-patterns.json` (the person's saved patterns, kept apart so a new game never loses
+them) and `board-photos/` (one photo and crop per board).
 
 ### How the sheet scan works
 
@@ -99,7 +103,7 @@ Use `dev.sh` from the repo root. Last checked with Xcode 27.2.
 
 | Command | What it does |
 |---|---|
-| `./dev.sh test` | All tests. 85 pass: 39 rules, 46 recognition (about 35 seconds for recognition) |
+| `./dev.sh test` | All tests. 97 pass: 51 rules, 46 recognition (about 35 seconds for recognition) |
 | `./dev.sh build` / `run` | Build, or build and launch, in the simulator (iPhone 16 Pro unless `SIM_NAME` is set) |
 | `./dev.sh screenshot [out.png]` | Save a picture of the simulator |
 | `./dev.sh photos` | Add `TestPhotos/` to the simulator's Photos |
@@ -164,6 +168,12 @@ Git details:
 - Commit author: `AChannui <124748461+AChannui@users.noreply.github.com>`.
 - Agents haven't been given permission to delete files here. If a git command leaves a `.lock` file in
   `.git`, and no git command is running, move it into `.git/stale-locks/` instead of deleting it.
+- Don't create git worktrees from the cloud or device VM: they record a `/sessions/...` path, so git
+  on the Mac thinks the branch is still checked out and Alex can't switch to it. Commit with plumbing
+  (temp index, `commit-tree`, `update-ref`) in the main folder instead.
+- Don't leave edits for another branch uncommitted in Alex's folder: `git switch` refuses even when
+  they match the target. To move the folder onto a branch whose files already match, use
+  `git symbolic-ref HEAD refs/heads/<branch>` and then `git reset -- <files>`.
 - Tapping through the simulator needs Alex to approve access on the Mac. If there's no answer, use the
   `demo-*` screenshots and say what wasn't tested.
 
@@ -182,6 +192,9 @@ Phases 1 to 4 and sheet scanning are done and on `main`.
 | Scan sheet of 6 | `SheetReader`, `SheetRecognizer`, `SheetReviewView`, `SheetCardFixView` |
 | Camera photos also saved to the Photos app | `PhotoLibrarySaver`, `CameraPicker` |
 | Highlight the squares needed when a board is close | `BingoEngine`, `BoardCardView` |
+| Built-in library of 24 cruise patterns (lines, postage stamp, picture frame, X, letters, crazy L/T, blackout) | `CruisePatterns`, `PatternPickerView` |
+| Save your own patterns and pick them again in later games | `SavedPattern`, `GameStore.savedPatterns`, `RuleSetupView` |
+| Light and dark mode | `StatusColors` |
 
 **Scan sheet of 6:** one photo of paper cards, two columns of 3, becomes 6 boards in 2 groups. Each
 column of 3 is a group, decided by position and not color. "Check the cards" shows each card beside
@@ -209,7 +222,10 @@ The to-do doc has the full list; this is its "Now" section, less what's finished
 - Play a full practice game on the iPhone.
 - Add an app icon (the icon set is empty).
 
-After that: auto-apply for confident calls, saved custom patterns and game history.
+After that: auto-apply for confident calls and game history.
+
+Pattern ideas not built yet (the original plan leaves them for later): rules that combine two patterns
+(such as a line and a postage stamp), and placement limited to an area other than the corners.
 
 Known gap: `DEVELOPMENT_PLAN.md` covers sheet scanning, but its phase list doesn't mention board groups,
 caller's-board photos or saving photos to the Photos app. `README.md` covers all of them.
@@ -223,6 +239,11 @@ caller's-board photos or saving photos to the Photos app. `README.md` covers all
 ## 11. Session log
 
 Newest first. Add a line when you finish a piece of work.
+
+- **2026-12-24**: Added the cruise pattern library (24 built-in patterns), saved patterns with a
+  "Saved and cruise patterns" picker on the Winning rule screen, and a fix so a picked pattern
+  loads and its name and picture show at the top. Tested by Alex, merged into `main` (not pushed).
+- **2026-12-20**: Light and dark mode colors (`StatusColors`), and a white camera icon on scan buttons.
 
 - **2026-12-19**: Expanded this file so a new agent can start cold, and checked it against the repo.
 - **2026-12-19**: Added "Scan sheet of 6" with the "Check the cards" and Fix screens. Tested by Alex on
