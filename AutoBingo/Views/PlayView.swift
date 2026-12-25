@@ -197,29 +197,33 @@ struct PlayView: View {
                 }
                 .accessibilityElement(children: .combine)
                 Spacer()
-                // Only there right after an Undo, so the bar stays as simple as before.
-                // On the left of Undo, so Undo doesn't move and can be tapped several times in a row.
-                if !store.undoneCalls.isEmpty {
+                // Undo and Redo share one pill, in the usual order, and never move. Redo is greyed
+                // out until something has been undone.
+                HStack(spacing: 0) {
+                    Button { store.undoLastCall() } label: {
+                        Image(systemName: "arrow.uturn.backward")
+                            .font(.title3.weight(.semibold))
+                            .frame(width: 46, height: 48)
+                            .contentShape(Rectangle())
+                    }
+                    .disabled(game.calls.isEmpty)
+                    .opacity(game.calls.isEmpty ? 0.3 : 1)
+                    .accessibilityLabel("Undo last call")
+
+                    Divider().frame(height: 24)
+
                     Button { store.redoLastCall() } label: {
                         Image(systemName: "arrow.uturn.forward")
                             .font(.title3.weight(.semibold))
-                            .frame(width: 48, height: 48)
-                            .background(Circle().fill(Color(.tertiarySystemFill)))
+                            .frame(width: 46, height: 48)
+                            .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
-                    .transition(.scale.combined(with: .opacity))
-                    .accessibilityLabel("Redo, put back \(BingoColumn.label(for: store.undoneCalls.last ?? 0))")
-                }
-
-                Button { store.undoLastCall() } label: {
-                    Image(systemName: "arrow.uturn.backward")
-                        .font(.title3.weight(.semibold))
-                        .frame(width: 48, height: 48)
-                        .background(Circle().fill(Color(.tertiarySystemFill)))
+                    .disabled(store.undoneCalls.isEmpty)
+                    .opacity(store.undoneCalls.isEmpty ? 0.3 : 1)
+                    .accessibilityLabel(store.undoneCalls.last.map { "Redo, put back \(BingoColumn.label(for: $0))" } ?? "Redo")
                 }
                 .buttonStyle(.plain)
-                .disabled(game.calls.isEmpty)
-                .accessibilityLabel("Undo last call")
+                .background(Capsule().fill(Color(.tertiarySystemFill)))
 
                 Button { showingKeypad = true } label: {
                     Image(systemName: "circle.grid.3x3.fill")
@@ -254,7 +258,6 @@ struct PlayView: View {
         .padding(.top, 10)
         .padding(.bottom, 6)
         .background(.bar)
-        .animation(.snappy, value: store.undoneCalls.isEmpty)
     }
 }
 
