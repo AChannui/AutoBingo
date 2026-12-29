@@ -35,6 +35,8 @@ caller's screen). The app marks every board, tells you how close each one is, an
 - **Pattern library**: pick from 24 common cruise patterns (double bingo, four corners, postage
   stamp, picture frame, X, letters like L, T and U, crazy L/T, blackout), or save your own
   pattern and pick it again in a later game.
+- **Only the squares that matter**: during a game, squares that can't be part of a win under the
+  current rule are left blank, and a number that only lands on one counts as a miss.
 - **Near-win hints**: shows how many squares each board still needs and highlights them
   when it's close.
 - **Undo, redo and history**: undo or redo calls, or delete any call; the game saves automatically.

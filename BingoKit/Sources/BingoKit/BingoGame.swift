@@ -317,4 +317,11 @@ public struct BingoGame: Codable, Hashable, Sendable {
     public func boards(containing number: Int) -> [BingoBoard] {
         activeBoards.filter { !$0.cells(containing: number).isEmpty }
     }
+
+    /// Boards in play that have this number on a square the winning rule can use. A number on any
+    /// other square is left blank during play, so it doesn't count as a hit.
+    public func boardsHit(by number: Int) -> [BingoBoard] {
+        let usable = rule.usableCells
+        return activeBoards.filter { $0.cells(containing: number).contains(where: usable.contains) }
+    }
 }

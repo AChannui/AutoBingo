@@ -7,6 +7,8 @@ struct BoardCardView: View {
     let marked: Set<Cell>
     let progress: RuleProgress
     let lastCall: Int?
+    /// Squares to show; the rest are left blank. The play screen passes the ones the rule can use.
+    var visibleCells = Set(Cell.all)
     /// When set, tapping a number that isn't called yet calls it (play screen only).
     var onCall: ((Int) -> Void)?
 
@@ -28,7 +30,9 @@ struct BoardCardView: View {
                     isNeeded: !board.isEmpty && progress.highlightCells.contains(cell),
                     isLastCall: lastCall != nil && board[cell] == lastCall
                 )
-                if let onCall, let number = board[cell], !marked.contains(cell) {
+                if !visibleCells.contains(cell) {
+                    BlankCellView()
+                } else if let onCall, let number = board[cell], !marked.contains(cell) {
                     Button { onCall(number) } label: { playCell }
                         .buttonStyle(.plain)
                         .accessibilityHint("Calls this number")

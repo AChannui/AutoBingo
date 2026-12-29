@@ -83,6 +83,9 @@ the app. `BoardEditorView`, `BoardStatusLabel` and `PendingPhoto` in those files
    at 1, green "BINGO") and its marks. Tap one to show it big. Orange outline = a square it still
    needs.
 4. The **big card** of the selected board (`BoardCardView`).
+   Squares no way of winning can use are left **blank** (an empty gap, `BlankCellView`) here, on the
+   mini boards and on the BINGO screen. They come from `WinningRule.usableCells`, so changing the
+   rule updates them. The card editor, scan checks and Past games always show every number.
 5. The **1-75 board**: 5 rows of 15. Called numbers are filled with the accent color, the last
    call is inverted (primary fill).
 6. The **call bar**, pinned to the bottom on a `.bar` background:
@@ -91,7 +94,8 @@ the app. `BoardEditorView`, `BoardStatusLabel` and `PendingPhoto` in those files
    - Undo and Redo share one capsule in the usual order and never move. Redo is greyed out until
      something is undone; Undo is greyed out with no calls.
    - A one-line result sits above the bar: a green **Hit!** ("Hit! I-22 is on Board 1 and Board 3")
-     or a grey **Miss** ("Miss: N-37 isn't on your cards"). Undo and other messages are plain text.
+     or a grey **Miss** ("Miss: N-37 isn't on your cards", or
+     "isn't on a square you need" when it's only on blank squares). Undo and other messages are plain text.
 
 ### Lists and forms
 - Grouped `List` with section headers and a footer sentence that explains the section.
@@ -235,4 +239,5 @@ folder.badge.plus (new group), star / star.fill (favorite), exclamationmark.tria
 
 Debug builds accept launch arguments to open a screen with sample data:
 `-demoPastGames list` (sample store) plus `-demoScreen play|keypad|newGame|cards|patterns|pastGames`.
-`-keypadStyle Numpad` opens the keypad on the numpad.
+`-keypadStyle Numpad` opens the keypad on the numpad. `-demoRule "Letter X"` (a cruise pattern) or
+`-demoRule B,O` (any of those columns) sets the sample game's rule.

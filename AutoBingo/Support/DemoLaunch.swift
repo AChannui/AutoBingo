@@ -1,3 +1,4 @@
+import BingoKit
 import BingoRecognition
 import UIKit
 
@@ -52,6 +53,19 @@ enum DemoLaunch {
     static var screen: String? {
         #if DEBUG
         return UserDefaults.standard.string(forKey: "demoScreen")
+        #else
+        return nil
+        #endif
+    }
+
+    /// `-demoRule "Letter X"` or `-demoRule B,O` — with `-demoPastGames`, play the sample game with
+    /// that cruise pattern, or with any one of those columns.
+    static var rule: WinningRule? {
+        #if DEBUG
+        guard let text = UserDefaults.standard.string(forKey: "demoRule") else { return nil }
+        if let pattern = SavedPattern.cruiseLibrary.first(where: { $0.rule.name == text }) { return pattern.rule }
+        let columns = text.split(separator: ",").compactMap { $0.first.flatMap(BingoColumn.init(letter:)) }
+        return columns.isEmpty ? nil : WinningRule(name: "Columns", pattern: .columns(Set(columns)))
         #else
         return nil
         #endif

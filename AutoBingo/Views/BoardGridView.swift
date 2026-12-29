@@ -35,6 +35,15 @@ struct FiveByFiveGrid<CellContent: View>: View {
     }
 }
 
+/// The gap left where a square can't be part of any win. Keeps its place in the grid.
+struct BlankCellView: View {
+    var body: some View {
+        Color.clear
+            .aspectRatio(1, contentMode: .fit)
+            .accessibilityHidden(true)
+    }
+}
+
 /// One square of a card during play.
 struct PlayCellView: View {
     let number: Int?

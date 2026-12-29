@@ -57,6 +57,7 @@ struct PlayView: View {
                                           marked: game.markedCells(on: board),
                                           progress: game.progress(for: board),
                                           lastCall: game.lastCall,
+                                          visibleCells: game.rule.usableCells,
                                           onCall: { store.applyCall($0) })
                         }
                     }
@@ -167,7 +168,7 @@ struct PlayView: View {
         guard !added.isEmpty, !showingBingo else { return }
         if !game.boardsNewlyOneAway(since: old).isEmpty {
             haptics.play(.oneAway)
-        } else if added.contains(where: { !game.boards(containing: $0).isEmpty }) {
+        } else if added.contains(where: { !game.boardsHit(by: $0).isEmpty }) {
             haptics.play(.hit)
         }
     }
@@ -333,6 +334,7 @@ private struct MiniBoardButton: View {
     var body: some View {
         let progress = store.game.progress(for: board)
         let marked = store.game.markedCells(on: board)
+        let usable = store.game.rule.usableCells
         Button(action: action) {
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
@@ -344,14 +346,18 @@ private struct MiniBoardButton: View {
                 }
                 .font(.caption2)
                 FiveByFiveGrid(showsHeader: false, spacing: 2) { cell in
-                    RoundedRectangle(cornerRadius: 2.5)
-                        .fill(fill(cell, marked: marked, progress: progress))
-                        .overlay {
-                            if progress.highlightCells.contains(cell) && !marked.contains(cell) && !progress.isWinner {
-                                RoundedRectangle(cornerRadius: 2.5).strokeBorder(Color.orange, lineWidth: 1.5)
+                    if usable.contains(cell) {
+                        RoundedRectangle(cornerRadius: 2.5)
+                            .fill(fill(cell, marked: marked, progress: progress))
+                            .overlay {
+                                if progress.highlightCells.contains(cell) && !marked.contains(cell) && !progress.isWinner {
+                                    RoundedRectangle(cornerRadius: 2.5).strokeBorder(Color.orange, lineWidth: 1.5)
+                                }
                             }
-                        }
-                        .aspectRatio(1, contentMode: .fit)
+                            .aspectRatio(1, contentMode: .fit)
+                    } else {
+                        BlankCellView()
+                    }
                 }
             }
             .padding(8)
@@ -681,15 +687,22 @@ private struct BingoTakeover: View {
                 if let board = winners.first {
                     let progress = store.game.progress(for: board)
                     let marked = store.game.markedCells(on: board)
+                    let usable = store.game.rule.usableCells
                     FiveByFiveGrid(showsHeader: false, spacing: 4) { cell in
                         let isWin = progress.winningCells.contains(cell)
-                        Text(board[cell].map(String.init) ?? (cell.isCenter ? "FREE" : ""))
-                            .font(.system(size: cell.isCenter && board[cell] == nil ? 9 : 14, weight: .bold).monospacedDigit())
-                            .frame(maxWidth: .infinity)
-                            .aspectRatio(1, contentMode: .fit)
-                            .background(RoundedRectangle(cornerRadius: 6)
-                                .fill(isWin ? Color.yellow : (marked.contains(cell) ? Color.white.opacity(0.25) : Color.white.opacity(0.08))))
-                            .foregroundStyle(isWin ? Color.black : Color.white)
+                        if usable.contains(cell) {
+                            // The square sets the size, not the text, so it matches the blank ones.
+                            RoundedRectangle(cornerRadius: 6)
+                                .fill(isWin ? Color.yellow : (marked.contains(cell) ? Color.white.opacity(0.25) : Color.white.opacity(0.08)))
+                                .aspectRatio(1, contentMode: .fit)
+                                .overlay {
+                                    Text(board[cell].map(String.init) ?? (cell.isCenter ? "FREE" : ""))
+                                        .font(.system(size: cell.isCenter && board[cell] == nil ? 9 : 14, weight: .bold).monospacedDigit())
+                                        .foregroundStyle(isWin ? Color.black : Color.white)
+                                }
+                        } else {
+                            BlankCellView()
+                        }
                     }
                     .frame(width: 230)
                     .accessibilityHidden(true)

@@ -109,7 +109,7 @@ Use `dev.sh` from the repo root. Last checked with Xcode 27.2.
 
 | Command | What it does |
 |---|---|
-| `./dev.sh test` | All tests. 120 pass: 74 rules, 46 recognition (about 35 seconds for recognition) |
+| `./dev.sh test` | All tests. 124 pass: 78 rules, 46 recognition (about 35 seconds for recognition) |
 | `./dev.sh build` / `run` | Build, or build and launch, in the simulator (iPhone 16 Pro unless `SIM_NAME` is set) |
 | `./dev.sh screenshot [out.png]` | Save a picture of the simulator |
 | `./dev.sh photos` | Add `TestPhotos/` to the simulator's Photos |
@@ -204,6 +204,7 @@ Phases 1 to 4, sheet scanning, past games and the UI overhaul are done and on `m
 | Light and dark mode | `StatusColors` |
 | UI overhaul: Home, Play, New game, Cards, Patterns, pause/resume, BINGO takeover, screen awake while playing, numpad, tap-to-call, redo. See `UI_DESIGN.md` | `HomeView`, `PlayView`, `NewGameView`, `CardsView`, `PatternsView` |
 | Favorites, edit originals, copies, hide/restore built-ins; Five in a row always the default | `PatternLibrary`, `SavedPatternList` |
+| Squares the rule can't use are left blank during play | `WinningRule.usableCells`, `BoardCardView`, `PlayView` |
 | Review status for cards and groups, saved across restarts | `GameStore.reviewCount`, `UncheckedSquares` |
 
 **Scan sheet of 6:** one photo of paper cards, two columns of 3, becomes 6 boards in 2 groups. Each
@@ -249,6 +250,8 @@ caller's-board photos or saving photos to the Photos app. `README.md` covers all
 
 Newest first. Add a line when you finish a piece of work.
 
+- **2026-12-28**: Squares that can't be part of any win are blank during play, and a number that only
+  lands on one is a miss (branch `blank-unused-squares`, not merged yet).
 - **2026-12-25**: Separate buzzes for a hit, one away and bingo, a clear Hit/Miss line after each
   call, and a "Keep open" switch on the keypad. The buzzes can only be
   felt on a real iPhone.

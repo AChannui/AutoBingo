@@ -22,7 +22,7 @@ struct CallHistoryView: View {
                         Text(BingoColumn.label(for: number))
                             .font(.headline.monospacedDigit())
                         Spacer()
-                        let hits = store.game.boards(containing: number).map(\.name)
+                        let hits = store.game.boardsHit(by: number).map(\.name)
                         Text(hits.isEmpty ? "—" : hits.joined(separator: ", "))
                             .font(.caption)
                             .foregroundStyle(.secondary)

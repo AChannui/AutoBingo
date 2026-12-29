@@ -60,6 +60,8 @@ struct HomeView: View {
             }
             .fullScreenCover(isPresented: $showingPlay) { PlayView() }
             .task {
+                // Sample data only, so a saved game's rule is never changed.
+                if DemoLaunch.pastGames != nil, let rule = DemoLaunch.rule { store.game.rule = rule }
                 if DemoLaunch.pastGames != nil && DemoLaunch.screen == nil {
                     path.append(HomeRoute.pastGames)
                     if DemoLaunch.pastGames == "detail", let first = store.pastGames.games.first {

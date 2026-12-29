@@ -409,6 +409,41 @@ struct ShapeTests {
         #expect(BingoEngine.evaluate(.blackout, marked: Set(Cell.all)).isWinner)
     }
 
+    @Test func onlyChosenColumnsAreUsable() {
+        let columns = Pattern.columns([.b, .o])
+        let expected = Set(Cell.all.filter { $0.column == 0 || $0.column == 4 })
+        #expect(WinningRule(name: "test", pattern: columns).usableCells == expected)
+        #expect(WinningRule(name: "test", pattern: columns, occurrence: .all).usableCells == expected)
+    }
+
+    @Test func usableCellsCoverEveryPlacement() {
+        // A 2×2 in any corner uses all four corners; only the middle row and column are left out.
+        let stamp = shapeRule(.square2x2, .corners(Set(Corner.allCases)), .fixed)
+        #expect(stamp.usableCells == Set(Cell.all.filter { $0.row != 2 && $0.column != 2 }))
+        // Anywhere it fits, the same shape can use every square.
+        #expect(shapeRule(.square2x2, .anywhere).usableCells == Set(Cell.all))
+        // Turning an L brings in the edges it isn't drawn on.
+        let l = PatternShape(rows: ["X....", "X....", "X....", "X....", "XXXXX"])
+        #expect(shapeRule(l, .exactlyAsDrawn).usableCells == l.cells)
+        #expect(shapeRule(l, .anywhere).usableCells
+            == Set(Cell.all.filter { [0, 4].contains($0.row) || [0, 4].contains($0.column) }))
+        #expect(WinningRule.fiveInARow.usableCells == Set(Cell.all))
+    }
+
+    @Test func emptyRuleBlanksNothing() {
+        #expect(shapeRule(PatternShape([]), .anywhere).usableCells == Set(Cell.all))
+    }
+
+    @Test func numberOnAnUnusableSquareIsNotAHit() {
+        var game = BingoGame(boards: [sampleBoard(name: "A")])
+        #expect(game.boardsHit(by: 31).map(\.name) == ["A"])
+        game.rule = WinningRule(name: "test", pattern: .columns([.b, .o]))
+        #expect(game.boardsHit(by: 1).map(\.name) == ["A"])
+        #expect(game.boardsHit(by: 31).isEmpty)
+        #expect(game.boards(containing: 31).map(\.name) == ["A"])
+        #expect(game.boardsHit(by: 75).isEmpty)
+    }
+
     @Test func impossibleCountNeverWins() {
         let rule = shapeRule(.square2x2, .corners([.topLeft]), .fixed, .atLeast(2))
         #expect(!BingoEngine.evaluate(rule, marked: Set(Cell.all)).isWinner)

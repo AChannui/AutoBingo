@@ -127,6 +127,14 @@ public struct WinningRule: Codable, Hashable, Sendable {
 
     public var placements: [Set<Cell>] { pattern.placements }
 
+    /// Squares that at least one way of winning uses. The rest can never help, so the play screen
+    /// leaves them blank. A rule with no placements (an empty drawing) rules nothing out, so every
+    /// square counts rather than none.
+    public var usableCells: Set<Cell> {
+        let used = placements.reduce(into: Set<Cell>()) { $0.formUnion($1) }
+        return used.isEmpty ? Set(Cell.all) : used
+    }
+
     /// A short human description of placement and occurrence settings.
     public var detail: String {
         let total = placements.count

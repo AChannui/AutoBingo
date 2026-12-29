@@ -140,9 +140,13 @@ final class GameStore {
         switch result {
         case .added:
             undoneCalls = []
-            let hits = game.boards(containing: number).map(\.name)
+            let hits = game.boardsHit(by: number).map(\.name)
             if hits.isEmpty {
-                callFeedback = CallFeedback(message: "Miss: \(label) isn't on your cards", kind: .miss)
+                // On a card, but only on squares left blank because this rule can't use them.
+                let isOnABlank = !game.boards(containing: number).isEmpty
+                callFeedback = CallFeedback(
+                    message: isOnABlank ? "Miss: \(label) isn't on a square you need" : "Miss: \(label) isn't on your cards",
+                    kind: .miss)
             } else {
                 // More than three names don't fit on the line.
                 let cards = hits.count > 3 ? "\(hits.count) cards" : hits.formatted(.list(type: .and))
@@ -300,9 +304,9 @@ struct ScannedCard {
 
 struct CallFeedback: Equatable {
     enum Kind {
-        /// The number is on at least one card in play.
+        /// The number is on a square that can help win, on at least one card in play.
         case hit
-        /// The number was called but isn't on any card in play.
+        /// The number was called but doesn't help any card in play.
         case miss
         case info
         case warning
