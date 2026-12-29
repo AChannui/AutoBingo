@@ -252,7 +252,7 @@ Newest first. Add a line when you finish a piece of work.
 
 - **2026-12-28**: Squares that can't be part of any win are blank during play, and a number that only
   lands on one is a miss. Columns the rule never uses can't be called (`BingoGame.callableColumns`);
-  a photo of the caller's full board still applies as read (branch `blank-unused-squares`, not merged yet).
+  a photo of the caller's full board still applies as read. Merged into `main`.
 - **2026-12-25**: Separate buzzes for a hit, one away and bingo, a clear Hit/Miss line after each
   call, and a "Keep open" switch on the keypad. The buzzes can only be
   felt on a real iPhone.
