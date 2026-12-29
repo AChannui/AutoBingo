@@ -132,6 +132,12 @@ final class GameStore {
     /// Kept only while the app is open — each call is a new photo, so older ones aren't useful.
     var lastCallPhoto: CroppedPhoto?
 
+    /// Why this number can't be called under the game's rule, or nil if its column is in play.
+    func notAllowedMessage(for number: Int) -> String? {
+        guard let column = BingoColumn(number: number), !game.isCallable(number) else { return nil }
+        return "\(BingoColumn.label(for: number)) not allowed: \(column.letter) isn't used this game"
+    }
+
     /// Applies a call — typed or read from a photo — and sets a message saying what happened.
     @discardableResult
     func applyCall(_ number: Int) -> BingoGame.CallResult {
@@ -156,6 +162,8 @@ final class GameStore {
             callFeedback = CallFeedback(message: "\(label) was already called", kind: .warning)
         case .invalid:
             callFeedback = CallFeedback(message: "That isn't a valid bingo number", kind: .warning)
+        case .notAllowed:
+            callFeedback = CallFeedback(message: notAllowedMessage(for: number) ?? "Not allowed", kind: .warning)
         }
         return result
     }

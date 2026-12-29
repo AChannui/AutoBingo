@@ -61,7 +61,8 @@ struct PlayView: View {
                                           onCall: { store.applyCall($0) })
                         }
                     }
-                    CalledNumbersBoard(called: game.calledNumbers, last: game.lastCall) { store.applyCall($0) }
+                    CalledNumbersBoard(called: game.calledNumbers, last: game.lastCall,
+                                       callable: game.callableColumns) { store.applyCall($0) }
                 }
                 .padding(.horizontal)
                 .padding(.bottom, 8)
@@ -389,11 +390,19 @@ private struct MiniBoardButton: View {
 }
 
 /// All 75 numbers, five rows of fifteen, with the called ones lit and the last one dark.
+/// Rows for columns the rule never uses are left out.
 struct CalledNumbersBoard: View {
     let called: Set<Int>
     let last: Int?
+    let callable: Set<BingoColumn>
     /// When set, tapping a number that isn't called yet calls it.
     var onCall: ((Int) -> Void)?
+
+    /// A column out of play still shows if it has called numbers (the rule changed, or they came
+    /// from a photo of the caller's board), so none are hidden. The rest of it can't be tapped.
+    private var columns: [BingoColumn] {
+        BingoColumn.allCases.filter { callable.contains($0) || !called.isDisjoint(with: $0.range) }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -401,17 +410,19 @@ struct CalledNumbersBoard: View {
                 .font(.footnote)
                 .foregroundStyle(.secondary)
             Grid(horizontalSpacing: 2, verticalSpacing: 2) {
-                ForEach(BingoColumn.allCases) { column in
+                ForEach(columns) { column in
                     GridRow {
                         ForEach(1...15, id: \.self) { offset in
                             let number = column.rawValue * 15 + offset
-                            if let onCall, !called.contains(number) {
+                            if let onCall, !called.contains(number), callable.contains(column) {
                                 Button { onCall(number) } label: { numberCell(number) }
                                     .buttonStyle(.plain)
                                     .accessibilityLabel("Call \(BingoColumn.label(for: number))")
                             } else {
                                 numberCell(number)
-                                    .accessibilityLabel(BingoColumn.label(for: number) + (called.contains(number) ? ", called" : ""))
+                                    .opacity(called.contains(number) ? 1 : 0.35)
+                                    .accessibilityLabel(BingoColumn.label(for: number)
+                                        + (called.contains(number) ? ", called" : ", not used this game"))
                             }
                         }
                     }
@@ -511,8 +522,9 @@ private struct CallKeypad: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
             .onAppear {
-                // Start on the last call's column.
+                // Start on the last call's column, if the rule still uses it.
                 if let last = store.game.lastCall, let current = BingoColumn(number: last) { column = current }
+                if !columns.contains(column), let first = columns.first { column = first }
             }
         }
     }
@@ -553,12 +565,15 @@ private struct CallKeypad: View {
 
     // MARK: B-I-N-G-O pad
 
+    /// Only the letters this game's rule uses.
+    private var columns: [BingoColumn] { store.game.callableColumns.sorted() }
+
     private var columnPad: some View {
         VStack(spacing: 14) {
             if keepOpen { lastResult }
 
             Picker("Column", selection: $column) {
-                ForEach(BingoColumn.allCases) { Text($0.letter).tag($0) }
+                ForEach(columns) { Text($0.letter).tag($0) }
             }
             .pickerStyle(.segmented)
 
@@ -594,7 +609,7 @@ private struct CallKeypad: View {
         guard let number = typedNumber else { return nil }
         if !(1...75).contains(number) { return "Bingo numbers go from 1 to 75" }
         if store.game.calledNumbers.contains(number) { return "\(BingoColumn.label(for: number)) is already called" }
-        return nil
+        return store.notAllowedMessage(for: number)
     }
 
     private var numpad: some View {

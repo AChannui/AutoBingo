@@ -86,7 +86,8 @@ the app. `BoardEditorView`, `BoardStatusLabel` and `PendingPhoto` in those files
    Squares no way of winning can use are left **blank** (an empty gap, `BlankCellView`) here, on the
    mini boards and on the BINGO screen. They come from `WinningRule.usableCells`, so changing the
    rule updates them. The card editor, scan checks and Past games always show every number.
-5. The **1-75 board**: 5 rows of 15. Called numbers are filled with the accent color, the last
+5. The **1-75 board**: 5 rows of 15, without the rows the rule never uses (one with called numbers
+   stays, dimmed). Called numbers are filled with the accent color, the last
    call is inverted (primary fill).
 6. The **call bar**, pinned to the bottom on a `.bar` background:
    `Last call I-22 | [Undo | Redo] | keypad | (camera)`.
@@ -117,9 +118,10 @@ the app. `BoardEditorView`, `BoardStatusLabel` and `PendingPhoto` in those files
 2. **Touch and hold the camera** for "Take photo" / "Choose from Photos".
 3. **Tap a number** on the big card or the 1-75 board to call it. Called numbers don't respond.
 4. **Keypad** (grid button) opens a sheet with two styles, remembered between games:
-   - **B-I-N-G-O**: pick a column, tap the number. Called numbers are struck through.
+   - **B-I-N-G-O**: pick a column, tap the number. Letters the rule never uses aren't listed. Called numbers are struck through.
    - **Numpad**: type the digits, see "I-22", tap Call. Numbers over 75 or already called are
-     refused with a short reason.
+     refused with a short reason, and so are numbers from a letter the rule
+     never uses ("N-37 not allowed: N isn't used this game").
    - **Keep open** (top left, off by default, remembered) leaves the keypad up after each call for
      fast games. The hit or miss line and an Undo button then show in the keypad too. A bingo
      still closes it, so the BINGO screen is never covered.

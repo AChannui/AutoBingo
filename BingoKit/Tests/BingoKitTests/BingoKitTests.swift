@@ -444,6 +444,29 @@ struct ShapeTests {
         #expect(game.boardsHit(by: 75).isEmpty)
     }
 
+    @Test func onlyColumnsTheRuleUsesCanBeCalled() {
+        var game = BingoGame(boards: [sampleBoard()])
+        #expect(game.callableColumns == Set(BingoColumn.allCases))
+        game.rule = WinningRule(name: "test", pattern: .columns([.b, .o]))
+        #expect(game.callableColumns == [.b, .o])
+        #expect(game.call(31) == .notAllowed)
+        #expect(game.call(76) == .invalid)
+        #expect(game.calls.isEmpty)
+        // The whole column stays open, including numbers that aren't on any card.
+        #expect(game.call(15) == .added)
+        #expect(game.call(15) == .duplicate)
+    }
+
+    @Test func freeCenterAloneDoesNotKeepNCallable() {
+        let x = shapeRule(PatternShape(rows: ["X...X", ".X.X.", "..X..", ".X.X.", "X...X"]), .exactlyAsDrawn)
+        #expect(x.callableColumns(freeCenter: true) == [.b, .i, .g, .o])
+        #expect(x.callableColumns(freeCenter: false) == Set(BingoColumn.allCases))
+        // Nothing left to call, or nothing drawn: no column is ruled out.
+        #expect(shapeRule(PatternShape(rows: [".....", ".....", "..X.."]), .exactlyAsDrawn)
+            .callableColumns(freeCenter: true) == Set(BingoColumn.allCases))
+        #expect(shapeRule(PatternShape([]), .anywhere).callableColumns(freeCenter: true) == Set(BingoColumn.allCases))
+    }
+
     @Test func impossibleCountNeverWins() {
         let rule = shapeRule(.square2x2, .corners([.topLeft]), .fixed, .atLeast(2))
         #expect(!BingoEngine.evaluate(rule, marked: Set(Cell.all)).isWinner)

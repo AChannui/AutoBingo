@@ -69,6 +69,16 @@ public struct BingoGame: Codable, Hashable, Sendable {
         case added
         case duplicate
         case invalid
+        /// A real bingo number, but in a column this game's rule never uses.
+        case notAllowed
+    }
+
+    /// The columns numbers can be called from under this game's rule.
+    public var callableColumns: Set<BingoColumn> { rule.callableColumns(freeCenter: freeCenter) }
+
+    /// Whether this number's column can be called in this game. False for anything outside 1–75.
+    public func isCallable(_ number: Int) -> Bool {
+        BingoColumn(number: number).map(callableColumns.contains) ?? false
     }
 
     public var calledNumbers: Set<Int> { Set(calls) }
@@ -78,6 +88,7 @@ public struct BingoGame: Codable, Hashable, Sendable {
     public mutating func call(_ number: Int) -> CallResult {
         guard BingoColumn.validNumbers.contains(number) else { return .invalid }
         guard !calls.contains(number) else { return .duplicate }
+        guard isCallable(number) else { return .notAllowed }
         calls.append(number)
         return .added
     }

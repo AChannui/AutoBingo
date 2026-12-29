@@ -38,6 +38,7 @@ struct CallConfirmationView: View {
     private var image: UIImage { photo.image }
     private var parsed: Int? { CallParser.parse(text) }
     private var alreadyCalled: Bool { parsed.map(store.game.calledNumbers.contains) ?? false }
+    private var notAllowed: String? { parsed.flatMap(store.notAllowedMessage(for:)) }
 
     var body: some View {
         NavigationStack {
@@ -128,7 +129,7 @@ struct CallConfirmationView: View {
         // on the screen (a board of all 75 numbers, prize amounts) shouldn't show up here.
         let topScore = candidates.first?.score ?? 0
         let alternatives = candidates
-            .filter { $0.number != parsed && $0.score >= max(0.1, topScore * 0.3) }
+            .filter { $0.number != parsed && store.game.isCallable($0.number) && $0.score >= max(0.1, topScore * 0.3) }
             .prefix(4)
         if !alternatives.isEmpty {
             VStack(spacing: 8) {
@@ -223,6 +224,10 @@ struct CallConfirmationView: View {
                 Label("\(BingoColumn.label(for: parsed)) was already called", systemImage: "exclamationmark.triangle")
                     .font(.subheadline)
                     .foregroundStyle(.warning)
+            } else if let notAllowed {
+                Label(notAllowed, systemImage: "exclamationmark.triangle")
+                    .font(.subheadline)
+                    .foregroundStyle(.warning)
             }
             Button {
                 if let parsed {
@@ -236,7 +241,7 @@ struct CallConfirmationView: View {
             }
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
-            .disabled(parsed == nil || alreadyCalled)
+            .disabled(parsed == nil || alreadyCalled || notAllowed != nil)
         }
         .padding()
         .background(.bar)

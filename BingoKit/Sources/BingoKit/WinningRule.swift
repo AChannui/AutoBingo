@@ -135,6 +135,15 @@ public struct WinningRule: Codable, Hashable, Sendable {
         return used.isEmpty ? Set(Cell.all) : used
     }
 
+    /// Columns with at least one square whose number can help win, so the only ones worth calling.
+    /// A free center needs no number, so a rule using only that square of N (Letter X) leaves N out.
+    /// If nothing at all needs a number, no column is ruled out.
+    public func callableColumns(freeCenter: Bool) -> Set<BingoColumn> {
+        let columns = Set(usableCells.filter { !(freeCenter && $0.isCenter) }
+            .compactMap { BingoColumn(rawValue: $0.column) })
+        return columns.isEmpty ? Set(BingoColumn.allCases) : columns
+    }
+
     /// A short human description of placement and occurrence settings.
     public var detail: String {
         let total = placements.count

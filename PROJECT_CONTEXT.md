@@ -109,7 +109,7 @@ Use `dev.sh` from the repo root. Last checked with Xcode 27.2.
 
 | Command | What it does |
 |---|---|
-| `./dev.sh test` | All tests. 124 pass: 78 rules, 46 recognition (about 35 seconds for recognition) |
+| `./dev.sh test` | All tests. 126 pass: 80 rules, 46 recognition (about 35 seconds for recognition) |
 | `./dev.sh build` / `run` | Build, or build and launch, in the simulator (iPhone 16 Pro unless `SIM_NAME` is set) |
 | `./dev.sh screenshot [out.png]` | Save a picture of the simulator |
 | `./dev.sh photos` | Add `TestPhotos/` to the simulator's Photos |
@@ -251,7 +251,8 @@ caller's-board photos or saving photos to the Photos app. `README.md` covers all
 Newest first. Add a line when you finish a piece of work.
 
 - **2026-12-28**: Squares that can't be part of any win are blank during play, and a number that only
-  lands on one is a miss (branch `blank-unused-squares`, not merged yet).
+  lands on one is a miss. Columns the rule never uses can't be called (`BingoGame.callableColumns`);
+  a photo of the caller's full board still applies as read (branch `blank-unused-squares`, not merged yet).
 - **2026-12-25**: Separate buzzes for a hit, one away and bingo, a clear Hit/Miss line after each
   call, and a "Keep open" switch on the keypad. The buzzes can only be
   felt on a real iPhone.
