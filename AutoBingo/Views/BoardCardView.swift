@@ -17,6 +17,12 @@ struct BoardCardView: View {
             HStack {
                 Text(board.name)
                     .font(.headline)
+                if let cardNumber = board.cardNumber {
+                    Text("No. \(cardNumber)")
+                        .font(.subheadline.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
                 Spacer()
                 status
             }

@@ -83,7 +83,8 @@ the app. `BoardEditorView`, `BoardStatusLabel` and `PendingPhoto` in those files
 3. **Mini boards**, 3 across, sorted closest to winning first. Each shows name, "N to go" (orange
    at 1, green "BINGO") and its marks. Tap one to show it big. Orange outline = a square it still
    needs.
-4. The **big card** of the selected board (`BoardCardView`).
+4. The **big card** of the selected board (`BoardCardView`), with its card number ("No. 68478") in grey
+   beside the name.
    Squares no way of winning can use are left **blank** (an empty gap, `BlankCellView`) here, on the
    mini boards and on the BINGO screen. They come from `WinningRule.usableCells`, so changing the
    rule updates them. The card editor, scan checks and Past games always show every number.
@@ -135,6 +136,13 @@ the app. `BoardEditorView`, `BoardStatusLabel` and `PendingPhoto` in those files
 - Title is a question naming the thing ("Delete Board 5?"); the message says what's kept or lost.
 - No confirmation for things Undo can take back (calls).
 
+### Card numbers
+- The number printed in a paper card's FREE space is its own field, not part of the name, so cards can
+  still be renamed. It shows as "No. 68478" in the Cards list, scan checks, play and Past games, and can be
+  typed over in the card editor and Fix.
+- A missing number isn't something to review: it's never yellow and doesn't change "Ready".
+- **Read card numbers** on the Cards screen (on by default) only affects scanning. Saved numbers stay.
+
 ### Archiving
 - Swipe left on a card or group in Cards, or use the button in its editor. Archived cards are left out
   of Cards, groups, New game and the counts on Home, and are never in play.
@@ -143,7 +151,7 @@ the app. `BoardEditorView`, `BoardStatusLabel` and `PendingPhoto` in those files
 
 ### Winning
 - When a board wins, a full-screen navy **BINGO takeover**: yellow star and "BINGO!", the board
-  name, the card with winning squares in yellow, "Go claim it now. Shout BINGO and show the host
+  name and its card number ("Card No. 68478", if known), the card with winning squares in yellow, "Go claim it now. Shout BINGO and show the host
   your card.", a yellow **I claimed it** button and a plain **Keep playing**.
 - Haptic only, no sound. Closing it marks those winners as seen so it doesn't come back for the
   same win. If the win is undone (a mistyped number), a later win on that card shows again.

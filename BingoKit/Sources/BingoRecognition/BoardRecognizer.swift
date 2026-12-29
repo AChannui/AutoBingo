@@ -10,27 +10,34 @@ public enum BoardRecognizer {
     /// and much faster than a full 12-megapixel photo.
     static let maxDimension: CGFloat = 2400
 
-    public static func read(_ image: CGImage, orientation: CGImagePropertyOrientation = .up) throws -> BoardReading {
+    /// - Parameter readsCardNumber: also look for the small number in the FREE square.
+    public static func read(_ image: CGImage, orientation: CGImagePropertyOrientation = .up,
+                            readsCardNumber: Bool = true) throws -> BoardReading {
         let context = CIContext()
         guard let upright = uprightImage(image, orientation: orientation, context: context) else {
             return .empty
         }
 
-        var best = BoardGridReader.read(try tokens(in: upright))
+        var source = upright
+        var found = try tokens(in: upright)
+        var best = BoardGridReader.read(found)
 
         // Taken at an angle? Try again after straightening the card, and keep the better result.
         if best.quality < 24, let corrected = try perspectiveCorrected(upright, context: context) {
-            let second = BoardGridReader.read(try tokens(in: corrected))
-            if second.quality > best.quality { best = second }
+            let secondFound = try tokens(in: corrected)
+            let second = BoardGridReader.read(secondFound)
+            if second.quality > best.quality { (source, found, best) = (corrected, secondFound, second) }
         }
+        if readsCardNumber { best.cardNumber = CardNumberRecognizer.read(found, in: source, context: context) }
         return best
     }
 
     /// Same as `read`, but off the main thread so the UI stays responsive.
-    public static func recognize(_ image: CGImage, orientation: CGImagePropertyOrientation = .up) async throws -> BoardReading {
+    public static func recognize(_ image: CGImage, orientation: CGImagePropertyOrientation = .up,
+                                 readsCardNumber: Bool = true) async throws -> BoardReading {
         try await withCheckedThrowingContinuation { continuation in
             DispatchQueue.global(qos: .userInitiated).async {
-                continuation.resume(with: Result { try read(image, orientation: orientation) })
+                continuation.resume(with: Result { try read(image, orientation: orientation, readsCardNumber: readsCardNumber) })
             }
         }
     }

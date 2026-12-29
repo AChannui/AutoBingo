@@ -27,13 +27,15 @@ struct SheetCardFixView: View {
         self.title = title
         self.startAt = startAt
         self.onDone = onDone
-        _board = State(initialValue: BingoBoard(name: title, numbers: scan.reading.numbers))
+        _board = State(initialValue: BingoBoard(name: title, numbers: scan.reading.numbers,
+                                                 cardNumber: scan.reading.cardNumber))
         _uncertainCells = State(initialValue: scan.reading.uncertainCells)
         _photo = State(initialValue: scan.photo)
     }
 
     private var current: ScannedCard {
-        ScannedCard(reading: BoardReading(numbers: board.numbers, uncertainCells: uncertainCells), photo: photo)
+        ScannedCard(reading: BoardReading(numbers: board.numbers, uncertainCells: uncertainCells,
+                                          cardNumber: board.cardNumber), photo: photo)
     }
 
     var body: some View {
@@ -51,6 +53,9 @@ struct SheetCardFixView: View {
                     .accessibilityLabel("View photo")
 
                     rescanSection
+
+                    CardNumberField(board: $board)
+                        .disabled(isScanning)
 
                     BoardNumbersEditor(board: $board, uncertainCells: $uncertainCells, focus: $focusedCell)
                         .disabled(isScanning)
@@ -121,6 +126,7 @@ struct SheetCardFixView: View {
 
     private func show(_ scan: ScannedCard) {
         board.replaceNumbers(with: scan.reading.numbers)
+        board.setCardNumber(scan.reading.cardNumber)
         uncertainCells = scan.reading.uncertainCells
         photo = scan.photo
     }
@@ -134,7 +140,8 @@ struct SheetCardFixView: View {
             defer { isScanning = false }
             let image = newPhoto.image
             guard let cgImage = image.cgImageForVision,
-                  let rescanned = try? await SheetRecognizer.recognizeOneCard(cgImage, orientation: image.visionOrientation),
+                  let rescanned = try? await SheetRecognizer.recognizeOneCard(cgImage, orientation: image.visionOrientation,
+                                                                                 readsCardNumber: CardNumberSetting.isOn),
                   rescanned.quality >= SheetCard.minimumNumbers
             else {
                 scanMessage = "Couldn't read the card in this crop, so the numbers weren't changed."

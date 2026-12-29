@@ -687,6 +687,14 @@ private struct BingoTakeover: View {
     let onClose: () -> Void
     @Environment(GameStore.self) private var store
 
+    /// The numbers printed on the winning cards, to find them on the table and tell the host. Says
+    /// which is whose when several cards won.
+    private var cardNumbers: String? {
+        let known = winners.filter { $0.cardNumber != nil }
+        if winners.count == 1, let number = known.first?.cardNumber { return "Card No. \(number)" }
+        return known.isEmpty ? nil : known.map { "\($0.name): No. \($0.cardNumber!)" }.joined(separator: "\n")
+    }
+
     var body: some View {
         ZStack {
             Color(red: 0.04, green: 0.16, blue: 0.29).ignoresSafeArea()
@@ -697,8 +705,14 @@ private struct BingoTakeover: View {
                 Text("BINGO!")
                     .font(.system(size: 52, weight: .black, design: .rounded))
                     .foregroundStyle(.yellow)
-                Text(winners.map(\.name).joined(separator: " & "))
-                    .font(.title3.weight(.semibold))
+                VStack(spacing: 4) {
+                    Text(winners.map(\.name).joined(separator: " & "))
+                        .font(.title3.weight(.semibold))
+                    if let cardNumbers {
+                        Text(cardNumbers).monospacedDigit()
+                    }
+                }
+                .multilineTextAlignment(.center)
                 if let board = winners.first {
                     let progress = store.game.progress(for: board)
                     let marked = store.game.markedCells(on: board)

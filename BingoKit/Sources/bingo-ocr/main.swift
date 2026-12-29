@@ -81,6 +81,7 @@ func printReading(_ reading: BoardReading) {
         }
         print(line)
     }
+    print("   Card number: \(reading.cardNumber ?? "not read")")
     var board = BingoBoard(name: "scan")
     board.replaceNumbers(with: reading.numbers)
     for issue in board.issues {

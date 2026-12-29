@@ -11,6 +11,7 @@ struct CardsView: View {
     @State private var openRoute: BoardsRoute?
     /// The card or group being archived out of a game that's still going, while asking about it.
     @State private var archiveToConfirm: UUID?
+    @AppStorage(CardNumberSetting.key) private var readsCardNumbers = true
 
     private var game: BingoGame { store.game }
 
@@ -54,6 +55,12 @@ struct CardsView: View {
             }
 
             Section {
+                Toggle("Read card numbers", isOn: $readsCardNumbers)
+            } footer: {
+                Text("Scanning also saves the small number printed in the FREE space, so you can tell which paper card won.")
+            }
+
+            Section {
                 ForEach(game.unarchivedGroups) { group in
                     let boardIDs = game.boards(in: group).map(\.id)
                     NavigationLink(value: BoardsRoute.group(group.id)) { GroupStatusRow(group: group) }
@@ -84,9 +91,10 @@ struct CardsView: View {
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(board.name)
-                                let groups = game.groups(containing: board.id).map(\.name)
-                                if !groups.isEmpty {
-                                    Text(groups.joined(separator: ", "))
+                                let details = (board.cardNumber.map { ["No. \($0)"] } ?? [])
+                                    + game.groups(containing: board.id).map(\.name)
+                                if !details.isEmpty {
+                                    Text(details.joined(separator: ", "))
                                         .font(.caption)
                                         .foregroundStyle(.secondary)
                                         .lineLimit(1)

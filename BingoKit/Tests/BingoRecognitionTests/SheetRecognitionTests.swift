@@ -169,6 +169,14 @@ struct SheetPhotoTests {
         ],
     ]
 
+    /// The number in each card's FREE square, also typed in by looking.
+    static let cardNumbers: [String: [String]] = [
+        "IMG_2347": ["68478", "68728", "68978", "68488", "68738", "68988"],
+        "IMG_2348": ["129045", "129295", "129545", "129055", "129305", "129555"],
+        "IMG_3840": ["66809", "67059", "67309", "66799", "67049", "67299"],
+        "IMG_3841": ["66779", "67029", "67279", "66789", "67039", "67289"],
+    ]
+
     @Test(.enabled(if: printed.keys.allSatisfy { FileManager.default.fileExists(atPath: url($0).path) },
                    "TestPhotos aren't on this computer"),
           arguments: printed.keys.sorted())
@@ -180,6 +188,11 @@ struct SheetPhotoTests {
             #expect(card.isRead)
             #expect(card.reading.numbers == expected.flatMap { $0 }, "\(name), side \(card.slot.side), card \(card.slot.position)")
         }
+        // A number that's left out can be typed in, but a wrong one looks just like a right one,
+        // so none are allowed.
+        let numbers = cards.map(\.reading.cardNumber)
+        #expect(zip(numbers, Self.cardNumbers[name]!).allSatisfy { $0 == nil || $0 == $1 }, "\(numbers)")
+        #expect(numbers.compactMap { $0 }.count >= 5)
     }
 
     /// Rescanning one card of the sheet from a looser crop, as "Adjust crop & rescan" does.
@@ -195,6 +208,7 @@ struct SheetPhotoTests {
                 .insetBy(dx: -0.04 * area.width * width, dy: -0.04 * area.height * height)
             let piece = try #require(image.cropping(to: crop))
             let reading = try SheetRecognizer.readOneCard(piece)
+            #expect([nil, Self.cardNumbers[name]![SheetSlot.all.firstIndex(of: card.slot)!]].contains(reading.cardNumber))
             let differing = Cell.all.filter { reading.numbers[$0.index] != expected.flatMap { $0 }[$0.index] }
             let wrong = differing.filter { reading.numbers[$0.index] != nil }
             // Text recognition can still miss a lone digit in one crop. A blank is easy to spot

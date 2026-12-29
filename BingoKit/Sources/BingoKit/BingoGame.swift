@@ -246,13 +246,14 @@ public struct BingoGame: Codable, Hashable, Sendable {
 
     /// Saves several sets of cards, each set as a new group with default names ("Board N",
     /// "Group N"). Empty sets are skipped. The boards are saved but not in play.
+    /// `cardNumbers`, if given, holds each card's printed number, arranged like `sets`.
     /// Returns each card's new board ID, in the same arrangement as `sets`.
     @discardableResult
-    public mutating func addGroupedBoards(_ sets: [[[Int?]]]) -> [[UUID]] {
-        sets.map { cards in
+    public mutating func addGroupedBoards(_ sets: [[[Int?]]], cardNumbers: [[String?]]? = nil) -> [[UUID]] {
+        sets.enumerated().map { setIndex, cards in
             guard !cards.isEmpty else { return [] }
-            let ids = cards.map { numbers in
-                let board = BingoBoard(name: nextBoardName(), numbers: numbers)
+            let ids = cards.enumerated().map { index, numbers in
+                let board = BingoBoard(name: nextBoardName(), numbers: numbers, cardNumber: cardNumbers?[setIndex][index])
                 addBoard(board)
                 return board.id
             }

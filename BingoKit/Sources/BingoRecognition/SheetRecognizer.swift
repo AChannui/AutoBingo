@@ -28,7 +28,9 @@ public struct SheetCard: Hashable, Sendable {
 /// full-size photo and read again on its own, where its numbers are much bigger.
 public enum SheetRecognizer {
     /// Always returns all six slots in order; check `isRead` for ones that didn't work.
-    public static func read(_ image: CGImage, orientation: CGImagePropertyOrientation = .up) throws -> [SheetCard] {
+    /// `readsCardNumber` also looks for the small number in each card's FREE square.
+    public static func read(_ image: CGImage, orientation: CGImagePropertyOrientation = .up,
+                            readsCardNumber: Bool = true) throws -> [SheetCard] {
         let context = CIContext()
         guard let fullSize = BoardRecognizer.uprightImage(image, orientation: orientation, context: context,
                                                           maxDimension: .greatestFiniteMagnitude),
@@ -36,35 +38,48 @@ public enum SheetRecognizer {
         else { return SheetSlot.all.map { SheetCard(slot: $0, reading: .empty, area: nil) } }
 
         let found = SheetReader.partition(try BoardRecognizer.tokens(in: overview))
-        return SheetSlot.all.map { slot in
+        var cards = SheetSlot.all.map { slot in
             guard let card = found.first(where: { $0.slot == slot }) else {
                 return SheetCard(slot: slot, reading: .empty, area: nil)
             }
-            return SheetCard(slot: slot, reading: readCard(card, in: fullSize), area: card.area)
+            let reading = readCard(card, in: fullSize, context: context, readsCardNumber: readsCardNumber)
+            return SheetCard(slot: slot, reading: reading, area: card.area)
         }
+
+        let numbers = Dictionary(uniqueKeysWithValues: cards.compactMap { card in
+            card.reading.cardNumber.map { (card.slot, $0) }
+        })
+        let kept = CardNumberReader.droppingMisfits(numbers)
+        for index in cards.indices { cards[index].reading.cardNumber = kept[cards[index].slot] }
+        return cards
     }
 
     /// Reads a photo of one card, looking as hard as `read` does for each card of a sheet. Used to
     /// rescan one card after its crop was adjusted.
-    public static func readOneCard(_ image: CGImage, orientation: CGImagePropertyOrientation = .up) throws -> BoardReading {
+    public static func readOneCard(_ image: CGImage, orientation: CGImagePropertyOrientation = .up,
+                                   readsCardNumber: Bool = true) throws -> BoardReading {
         let context = CIContext()
         guard let upright = BoardRecognizer.uprightImage(image, orientation: orientation, context: context) else {
             return .empty
         }
-        let plain = try BoardRecognizer.read(upright)
+        let plain = try BoardRecognizer.read(upright, readsCardNumber: readsCardNumber)
         if plain.quality >= 24 && plain.uncertainCells.isEmpty { return plain }
 
         let tokens = try BoardRecognizer.tokens(in: upright)
         let area = SheetReader.cardArea(tokens) ?? PhotoArea(minX: 0, minY: 0, maxX: 1, maxY: 1)
-        let close = readCard(SheetCardTokens(slot: SheetSlot(side: 0, position: 0), tokens: tokens, area: area), in: upright)
-        return close.quality >= plain.quality ? close : plain
+        var close = readCard(SheetCardTokens(slot: SheetSlot(side: 0, position: 0), tokens: tokens, area: area),
+                             in: upright, context: context, readsCardNumber: readsCardNumber)
+        guard close.quality >= plain.quality else { return plain }
+        if close.cardNumber == nil { close.cardNumber = plain.cardNumber }
+        return close
     }
 
     /// Same as `readOneCard`, but off the main thread so the UI stays responsive.
-    public static func recognizeOneCard(_ image: CGImage, orientation: CGImagePropertyOrientation = .up) async throws -> BoardReading {
+    public static func recognizeOneCard(_ image: CGImage, orientation: CGImagePropertyOrientation = .up,
+                                        readsCardNumber: Bool = true) async throws -> BoardReading {
         try await withCheckedThrowingContinuation { continuation in
             DispatchQueue.global(qos: .userInitiated).async {
-                continuation.resume(with: Result { try readOneCard(image, orientation: orientation) })
+                continuation.resume(with: Result { try readOneCard(image, orientation: orientation, readsCardNumber: readsCardNumber) })
             }
         }
     }
@@ -78,7 +93,15 @@ public enum SheetRecognizer {
         [(0, 0.3), (0.17, 0.48), (0.35, 0.65), (0.52, 0.83), (0.7, 1)],
     ]
 
-    private static func readCard(_ card: SheetCardTokens, in photo: CGImage) -> BoardReading {
+    private static func readCard(_ card: SheetCardTokens, in photo: CGImage, context: CIContext,
+                                 readsCardNumber: Bool) -> BoardReading {
+        var (reading, tokens) = readNumbers(card, in: photo)
+        if readsCardNumber { reading.cardNumber = CardNumberRecognizer.read(tokens, in: photo, context: context) }
+        return reading
+    }
+
+    /// The card's 25 squares, and everything found on it that the reading was made from.
+    private static func readNumbers(_ card: SheetCardTokens, in photo: CGImage) -> (BoardReading, [NumberToken]) {
         // Every look at the card is kept in whole-photo positions, so they can be combined.
         var looks = [card.tokens]
         var reading = BoardReading.empty
@@ -89,8 +112,9 @@ public enum SheetRecognizer {
                 area.maxY = card.area.minY + part.bottom * card.area.height
                 looks.append(tokens(in: area, of: photo))
             }
-            reading = BoardGridReader.read(SheetReader.combine(looks, cardArea: card.area))
-            if reading.quality >= 24 { return reading }
+            let combined = SheetReader.combine(looks, cardArea: card.area)
+            reading = BoardGridReader.read(combined)
+            if reading.quality >= 24 { return (reading, combined) }
         }
 
         // Still a few empty squares: look at just the rows and columns they're in.
@@ -102,7 +126,7 @@ public enum SheetRecognizer {
             reading = BoardGridReader.read(SheetReader.combine(looks, cardArea: card.area))
             if reading.quality >= 24 { break }
         }
-        return reading
+        return (reading, SheetReader.combine(looks, cardArea: card.area))
     }
 
     private static let strips: [SheetReader.Strip] = [.row(0.5), .column(0.5), .row(0.6), .column(0.65)]
@@ -116,10 +140,11 @@ public enum SheetRecognizer {
     }
 
     /// Same as `read`, but off the main thread so the UI stays responsive.
-    public static func recognize(_ image: CGImage, orientation: CGImagePropertyOrientation = .up) async throws -> [SheetCard] {
+    public static func recognize(_ image: CGImage, orientation: CGImagePropertyOrientation = .up,
+                                 readsCardNumber: Bool = true) async throws -> [SheetCard] {
         try await withCheckedThrowingContinuation { continuation in
             DispatchQueue.global(qos: .userInitiated).async {
-                continuation.resume(with: Result { try read(image, orientation: orientation) })
+                continuation.resume(with: Result { try read(image, orientation: orientation, readsCardNumber: readsCardNumber) })
             }
         }
     }
@@ -136,7 +161,7 @@ private extension NumberToken {
     }
 }
 
-private extension PhotoArea {
+extension PhotoArea {
     func pixels(in image: CGImage) -> CGRect {
         let width = Double(image.width), height = Double(image.height)
         return CGRect(x: minX * width, y: minY * height, width: self.width * width, height: self.height * height).integral

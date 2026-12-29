@@ -395,7 +395,7 @@ struct BoardEditorView: View {
         get { store.uncertainCells[board.id] ?? [] }
         nonmutating set { store.uncertainCells[board.id] = newValue.isEmpty ? nil : newValue }
     }
-    @State private var numbersBeforeScan: [Int?]?
+    @State private var boardBeforeScan: BingoBoard?
 
     var body: some View {
         ScrollView {
@@ -403,6 +403,8 @@ struct BoardEditorView: View {
                 TextField("Board name", text: $board.name)
                     .font(.title2.weight(.semibold))
                     .textFieldStyle(.roundedBorder)
+
+                CardNumberField(board: $board)
 
                 if store.game.isArchived(board.id) {
                     HStack {
@@ -534,10 +536,11 @@ struct BoardEditorView: View {
                             recropping = scannedPhoto
                         }
                         .font(.subheadline)
-                        if numbersBeforeScan != nil {
+                        if let previous = boardBeforeScan {
                             Button("Undo scan", systemImage: "arrow.uturn.backward") {
-                                if let previous = numbersBeforeScan { board.replaceNumbers(with: previous) }
-                                numbersBeforeScan = nil
+                                board.replaceNumbers(with: previous.numbers)
+                                board.setCardNumber(previous.cardNumber)
+                                boardBeforeScan = nil
                                 uncertainCells = []
                                 scanMessage = nil
                             }
@@ -565,12 +568,17 @@ struct BoardEditorView: View {
         Task {
             defer { isScanning = false }
             do {
-                let reading = try await BoardRecognizer.recognize(cgImage, orientation: image.visionOrientation)
+                let reading = try await BoardRecognizer.recognize(cgImage, orientation: image.visionOrientation,
+                                                                  readsCardNumber: CardNumberSetting.isOn)
                 guard reading.filledCount > 0 else {
                     scanMessage = "Couldn't find the card's numbers. Try adjusting the crop, or a closer, straight-on photo in good light."
                     return
                 }
-                numbersBeforeScan = board.numbers
+                boardBeforeScan = board
+                // If the number wasn't read, keep the one from before, unless the photo turns out to
+                // be of another card. An empty card may have had its number typed in first.
+                let keepsNumber = board.isEmpty || reading.isSameCard(as: board.numbers)
+                board.setCardNumber(reading.cardNumber ?? (keepsNumber ? board.cardNumber : nil))
                 board.replaceNumbers(with: reading.numbers)
                 uncertainCells = reading.uncertainCells
                 let expected = reading.numbers[Cell.center.index] == nil ? 24 : 25

@@ -68,7 +68,8 @@ struct SheetReviewView: View {
         guard cards == nil, failure == nil else { return }
         let image = photo.image
         guard let cgImage = image.cgImageForVision,
-              let found = try? await SheetRecognizer.recognize(cgImage, orientation: image.visionOrientation)
+              let found = try? await SheetRecognizer.recognize(cgImage, orientation: image.visionOrientation,
+                                                                   readsCardNumber: CardNumberSetting.isOn)
         else {
             failure = "Something went wrong reading this photo. Please try again."
             return
@@ -202,6 +203,11 @@ struct SheetReviewView: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("Fix \(card.name)")
 
+                if let cardNumber = scan.reading.cardNumber {
+                    Text("No. \(cardNumber)").font(.caption.monospacedDigit())
+                } else if CardNumberSetting.isOn {
+                    Text("Card number not read").font(.caption).foregroundStyle(.secondary)
+                }
                 notes(card, scan.reading)
                 fixButton("Fix", card)
             } else {

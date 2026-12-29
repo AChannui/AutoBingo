@@ -237,7 +237,8 @@ final class GameStore {
     /// Saves the cards picked from a photo of a sheet: one board per card, and one new group for
     /// each column of cards. Like other scanned boards, they're saved but not in play.
     func addSheet(_ columns: [[ScannedCard]]) {
-        let boardIDs = game.addGroupedBoards(columns.map { $0.map(\.reading.numbers) })
+        let boardIDs = game.addGroupedBoards(columns.map { $0.map(\.reading.numbers) },
+                                             cardNumbers: columns.map { $0.map(\.reading.cardNumber) })
         for (id, card) in zip(boardIDs.joined(), columns.joined()) {
             if !card.reading.uncertainCells.isEmpty { uncertainCells[id] = card.reading.uncertainCells }
             BoardPhotoStore.save(card.photo, for: id)
@@ -250,10 +251,12 @@ final class GameStore {
         defer { scanningBoardIDs.remove(boardID) }
         let image = photo.image
         guard let cgImage = image.cgImageForVision,
-              let reading = try? await BoardRecognizer.recognize(cgImage, orientation: image.visionOrientation),
+              let reading = try? await BoardRecognizer.recognize(cgImage, orientation: image.visionOrientation,
+                                                                   readsCardNumber: CardNumberSetting.isOn),
               let index = game.boards.firstIndex(where: { $0.id == boardID })  // may have been deleted meanwhile
         else { return }
         game.boards[index].replaceNumbers(with: reading.numbers)
+        game.boards[index].setCardNumber(reading.cardNumber)
         uncertainCells[boardID] = reading.uncertainCells
     }
 
@@ -344,6 +347,7 @@ extension GameStore {
             for cell in Cell.all where !cell.isCenter {
                 board[cell] = cell.column * 15 + ((cell.row * 3 + index * 2) % 15) + 1
             }
+            board.setCardNumber("\(68478 + index * 250)")
             boards.append(board)
         }
         store.game = BingoGame(boards: boards, activeBoardIDs: boards.prefix(3).map(\.id),

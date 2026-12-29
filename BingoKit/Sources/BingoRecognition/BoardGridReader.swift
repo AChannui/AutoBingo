@@ -42,10 +42,14 @@ public struct BoardReading: Hashable, Sendable {
     /// Squares where the reading is doubtful: low OCR confidence, two readings landed in the
     /// same square, or the number doesn't belong in that column.
     public var uncertainCells: Set<Cell>
+    /// The card's own number, printed small in the FREE square ("68478"). Nil if there isn't one,
+    /// it couldn't be read for certain, or it wasn't looked for.
+    public var cardNumber: String?
 
-    public init(numbers: [Int?], uncertainCells: Set<Cell>) {
+    public init(numbers: [Int?], uncertainCells: Set<Cell>, cardNumber: String? = nil) {
         self.numbers = numbers
         self.uncertainCells = uncertainCells
+        self.cardNumber = cardNumber
     }
 
     public static let empty = BoardReading(numbers: Array(repeating: nil, count: 25), uncertainCells: [])
@@ -62,13 +66,19 @@ public struct BoardReading: Hashable, Sendable {
 }
 
 extension BoardReading {
+    /// Whether most of the numbers read match these, square by square.
+    public func isSameCard(as earlier: [Int?]) -> Bool {
+        let matching = Cell.all.filter { numbers[$0.index] != nil && numbers[$0.index] == earlier[$0.index] }.count
+        return matching * 2 > filledCount
+    }
+
     /// A rescan of a card, with squares it left empty filled from what the card had before and
     /// marked for checking. Only if most numbers match: otherwise the earlier numbers were
     /// probably in the wrong squares (or from another card) and aren't worth keeping.
     public func fillingGaps(from earlier: BoardReading) -> BoardReading {
-        let matching = Cell.all.filter { numbers[$0.index] != nil && numbers[$0.index] == earlier.numbers[$0.index] }.count
-        guard matching * 2 > filledCount else { return self }
+        guard isSameCard(as: earlier.numbers) else { return self }
         var result = self
+        if result.cardNumber == nil { result.cardNumber = earlier.cardNumber }
         for cell in Cell.all where !cell.isCenter && numbers[cell.index] == nil {
             guard let number = earlier.numbers[cell.index] else { continue }
             result.numbers[cell.index] = number

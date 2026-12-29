@@ -27,6 +27,9 @@ caller's screen). The app marks every board, tells you how close each one is, an
   group per column. You check the cards before they're added, and can fix any of them right
   there by typing or by adjusting the crop and rescanning just that card. Cards you already
   saved are pointed out.
+- **Card numbers**: scanning also reads the small number printed in a paper card's FREE space and shows
+  it with the card, during play and on the BINGO screen, so you know which paper card won. It's left
+  empty if it can't be read for certain; you can type or change it. Turn it off on the Cards screen.
 - **Call photos**: read the called number from a photo of the bingo screen, with a
   confirmation step before it's applied.
 - **Caller's board photos**: read every lit number from a photo of the caller's full board, plus the

@@ -350,7 +350,7 @@ public enum SheetReader {
     }
 }
 
-private extension GridModel {
+extension GridModel {
     /// The upright rectangle around this range of columns and rows.
     func photoArea(columns: (Double, Double), rows: (Double, Double)) -> PhotoArea {
         let corners = [columns.0, columns.1].flatMap { column in

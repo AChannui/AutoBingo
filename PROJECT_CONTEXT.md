@@ -3,7 +3,8 @@
 Read this first if you're a new chat, agent or developer picking up the project. It says where
 everything is, how work gets done, what's finished and what's next.
 
-Last checked against the code: 2026-12-29. Everything described here is on `main`.
+Last checked against the code: 2026-12-29. Everything described here is on `main`, except card numbers
+(branch `free-space-number`).
 
 Other docs: [README.md](README.md) (features and commands) and [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md)
 (design decisions, how rules and sheet reading work). Section 8 below lists where the app differs from
@@ -26,7 +27,7 @@ how close each one is and announces BINGO. Everything runs on the phone, with no
 | Repo on Alex's Mac | `~/PersonalProjects/AutoBingo` |
 | GitHub | https://github.com/AChannui/AutoBingo (**public**; don't commit anything private) |
 | Branch | `main`; all changes are made on feature branches |
-| Open branches | None. Merged branches are deleted |
+| Open branches | `free-space-number` (card numbers). Merged branches are deleted |
 | To-do / feature list | Claude doc, not in the repo: https://claude.ai/artifact/WTcqLxCxzKTzytLz3NDHma ("Cruise Bingo feature ideas and todo list"). Tick items there when they're done |
 | Test photos | `TestPhotos/` on the Mac only (28 photos: 14 older ones, and `IMG_0007` to `IMG_0020` of the stage screen from a cruise). Git ignores them because they're large, show other passengers and may contain location data |
 
@@ -41,6 +42,7 @@ AutoBingo/                     the iPhone app
 ├── AutoBingoApp.swift         entry point
 ├── GameStore.swift            the one app-wide state object; saves after every change
 ├── Support/                   helpers that aren't screens
+│   ├── CardNumber.swift         the "Read card numbers" setting and the card number field
 │   ├── StatusColors.swift       .success / .warning colors readable in light and dark mode
 │   ├── BoardPhotoStore.swift    CroppedPhoto, and each board's photo saved on the phone
 │   ├── PhotoLibrarySaver.swift  saves camera photos to the Photos app
@@ -86,6 +88,7 @@ Recognition is split into a Vision step and a pure, testable step:
 |---|---|---|
 | The called number | `CallRecognizer` | `CallTextInterpreter` |
 | One card | `BoardRecognizer` | `BoardGridReader` |
+| The number in a card's FREE square | `CardNumberRecognizer` | `CardNumberReader` |
 | A sheet of 6 paper cards | `SheetRecognizer` | `SheetReader`, then `BoardGridReader` |
 | The caller's full board | `CalledBoardRecognizer` | `CalledBoardReader.swift` (`CalledBoardLayout`, `CalledBoardClassifier`) |
 
@@ -103,6 +106,17 @@ them), `past-games.json` (finished games with names and notes) and `board-photos
 - `SheetRecognizer.readOneCard` is the rescan used by the Fix screen. `BoardReading.fillingGaps` keeps
   the earlier number, marked for checking, where a rescan finds nothing.
 - Known weak spot: Vision sometimes skips a lone single digit, usually in the B column.
+
+### How the card number is read
+
+- Once a card's grid is known, `CardNumberRecognizer` reads its FREE square five times, cut, sized and
+  shaded differently. `CardNumberReader` accepts 4 to 8 digits, and only if no two looks disagree.
+- Vision can be fully confident about a wrong digit: `IMG_3841`'s last card (67289) reads as 87289 in most
+  looks. Don't switch to a majority vote or trust its confidence.
+- On a sheet, a number that breaks the even steps the other cards follow (+10 across, +250 down) is dropped.
+- On the 24 cards in the 4 sheet photos: 23 read on the Mac, 22 in the simulator, none wrong. Blurry
+  photos give no number. Tablet cards have theirs below the card, which isn't read.
+- It's saved as `BingoBoard.cardNumber`, a string (it may start with 0), nil for older cards.
 
 ### How the caller's board is read
 
@@ -122,7 +136,7 @@ Use `dev.sh` from the repo root. Last checked with Xcode 27.2.
 
 | Command | What it does |
 |---|---|
-| `./dev.sh test` | All tests. 141 pass: 88 rules, 53 recognition (about 50 seconds for recognition) |
+| `./dev.sh test` | All tests. 153 pass: 93 rules, 60 recognition (about 60 seconds for recognition) |
 | `./dev.sh build` / `run` | Build, or build and launch, in the simulator (iPhone 16 Pro unless `SIM_NAME` is set) |
 | `./dev.sh screenshot [out.png]` | Save a picture of the simulator |
 | `./dev.sh photos` | Add `TestPhotos/` to the simulator's Photos |
@@ -211,6 +225,7 @@ Phases 1 to 4, sheet scanning, past games and the UI overhaul are done and on `m
 | Blank and nearly blank boards read correctly, the newest ball is included, and the app says so when it could only read one number | `CalledBoardClassifier`, `BoardPerspective`, `CallConfirmationView` |
 | Scan one card, or many one after another | `BoardRecognizer`, `BulkScanButtons`, `BoardEditorView` |
 | Scan sheet of 6 | `SheetReader`, `SheetRecognizer`, `SheetReviewView`, `SheetCardFixView` |
+| Card number from the FREE square, shown with the card and on the BINGO screen | `CardNumberRecognizer`, `CardNumberReader`, `CardNumber.swift` |
 | Camera photos also saved to the Photos app | `PhotoLibrarySaver`, `CameraPicker` |
 | Highlight the squares needed when a board is close | `BingoEngine`, `BoardCardView` |
 | Built-in library of 24 cruise patterns (lines, postage stamp, picture frame, X, letters, crazy L/T, blackout) | `CruisePatterns`, `PatternPickerView` |
@@ -268,6 +283,8 @@ caller's-board photos or saving photos to the Photos app. `README.md` covers all
 
 Newest first. Add a line when you finish a piece of work.
 
+- **2026-12-29**: Scans also read the number in the FREE square (branch `free-space-number`, not merged;
+  waiting for Alex to try it on the phone). Can be switched off on the Cards screen.
 - **2026-12-29**: Fixed false positives when reading the caller's board with few or no numbers called
   (merged into `main`). A photo of the board now also adds the newest ball, and
   the app says so when it could only read one number. 13 of 14 new stage photos read exactly; the other is blurred.

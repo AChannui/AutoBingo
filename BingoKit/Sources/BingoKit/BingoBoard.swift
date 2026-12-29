@@ -6,12 +6,17 @@ public struct BingoBoard: Identifiable, Codable, Hashable, Sendable {
     public var id: UUID
     public var name: String
     public private(set) var numbers: [Int?]
+    /// The card's own number, printed small in its FREE square ("68478"), to tell the paper cards
+    /// apart. Never used for marking or winning. Nil if it's unknown, as for cards saved before
+    /// it was kept.
+    public private(set) var cardNumber: String?
 
-    public init(id: UUID = UUID(), name: String, numbers: [Int?] = Array(repeating: nil, count: 25)) {
+    public init(id: UUID = UUID(), name: String, numbers: [Int?] = Array(repeating: nil, count: 25), cardNumber: String? = nil) {
         precondition(numbers.count == 25, "A bingo board needs exactly 25 cells")
         self.id = id
         self.name = name
         self.numbers = numbers
+        setCardNumber(cardNumber)
     }
 
     /// Convenience for tests/previews: five rows of five values.
@@ -33,8 +38,15 @@ public struct BingoBoard: Identifiable, Codable, Hashable, Sendable {
         numbers = newNumbers
     }
 
+    /// Trims the number; an empty one means the card has none.
+    public mutating func setCardNumber(_ newNumber: String?) {
+        let trimmed = newNumber?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        cardNumber = trimmed.isEmpty ? nil : trimmed
+    }
+
     public mutating func clear() {
         numbers = Array(repeating: nil, count: 25)
+        cardNumber = nil
     }
 
     /// Cells holding the given number (normally zero or one).
