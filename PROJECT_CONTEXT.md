@@ -3,8 +3,7 @@
 Read this first if you're a new chat, agent or developer picking up the project. It says where
 everything is, how work gets done, what's finished and what's next.
 
-Last checked against the code: 2026-12-29. Everything described here is on `main`, except card numbers
-(branch `free-space-number`).
+Last checked against the code: 2026-12-29. Everything described here is on `main`.
 
 Other docs: [README.md](README.md) (features and commands) and [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md)
 (design decisions, how rules and sheet reading work). Section 8 below lists where the app differs from
@@ -27,7 +26,7 @@ how close each one is and announces BINGO. Everything runs on the phone, with no
 | Repo on Alex's Mac | `~/PersonalProjects/AutoBingo` |
 | GitHub | https://github.com/AChannui/AutoBingo (**public**; don't commit anything private) |
 | Branch | `main`; all changes are made on feature branches |
-| Open branches | `free-space-number` (card numbers). Merged branches are deleted |
+| Open branches | None. Merged branches are deleted |
 | To-do / feature list | Claude doc, not in the repo: https://claude.ai/artifact/WTcqLxCxzKTzytLz3NDHma ("Cruise Bingo feature ideas and todo list"). Tick items there when they're done |
 | Test photos | `TestPhotos/` on the Mac only (28 photos: 14 older ones, and `IMG_0007` to `IMG_0020` of the stage screen from a cruise). Git ignores them because they're large, show other passengers and may contain location data |
 
@@ -283,8 +282,8 @@ caller's-board photos or saving photos to the Photos app. `README.md` covers all
 
 Newest first. Add a line when you finish a piece of work.
 
-- **2026-12-29**: Scans also read the number in the FREE square (branch `free-space-number`, not merged;
-  waiting for Alex to try it on the phone). Can be switched off on the Cards screen.
+- **2026-12-29**: Scans also read the number in the FREE square and show it with the
+  card and on the BINGO screen. Can be switched off on the Cards screen. Tested by Alex and merged into `main`.
 - **2026-12-29**: Fixed false positives when reading the caller's board with few or no numbers called
   (merged into `main`). A photo of the board now also adds the newest ball, and
   the app says so when it could only read one number. 13 of 14 new stage photos read exactly; the other is blurred.
