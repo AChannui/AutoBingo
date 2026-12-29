@@ -13,11 +13,15 @@ public struct CalledBoardReading: Hashable, Sendable {
     public var uncertain: Set<Int>
     /// How many numbers the text reader actually found on the board (the rest were located by position).
     public var foundCount: Int
-    /// "Balls called: 16", if the screen shows a count.
+    /// "Balls called: 16" or "Count 16", if the screen shows a count.
     public var shownCount: Int?
+    /// The big ball on the stage screen, when its number isn't lit on the board yet. The ball
+    /// appears, and is included in the screen's count, a moment before the board catches up.
+    public var unlitBall: Int?
     /// The latest call, if the board shows it in its own colour (green on the ship's tablets).
     public var latest: Int?
-    /// Whether called and uncalled numbers looked clearly different. When false, the split is a guess.
+    /// Whether called and uncalled numbers looked clearly different, or clearly nothing was
+    /// called yet. When false, the split is a guess.
     public var isClear: Bool
     /// Brightness measured for each number, for debugging.
     public var brightness: [Int: Double]
@@ -27,12 +31,19 @@ public struct CalledBoardReading: Hashable, Sendable {
     public var boxes: [Int: CGRect]
     /// Numbers whose text was actually read (the others were placed from the board's pattern).
     public var found: Set<Int>
+
+    /// Every number the photo shows as called: the lit ones, and the newest ball if the board
+    /// hasn't lit it yet. The ball is left out if the screen's count says that doesn't add up.
+    public var calledIncludingBall: Set<Int> {
+        guard let unlitBall, shownCount == nil || shownCount == called.count + 1 else { return called }
+        return called.union([unlitBall])
+    }
 }
 
 /// Photo of the bingo screen → every number on the caller's board, and which are lit.
 public enum CalledBoardRecognizer {
-    /// Separation (see `CalledBoardClassifier.Result.separation`) needed to trust the split.
-    static let clearSeparation = 2.5
+    /// Longest side used when looking for a small board. Bigger photos are shrunk to save memory.
+    static let detailedDimension: CGFloat = 4032
 
     /// Returns nil when the photo doesn't show a caller's board — e.g. just the big called ball.
     public static func read(_ image: CGImage, orientation: CGImagePropertyOrientation = .up) throws -> CalledBoardReading? {
@@ -44,9 +55,12 @@ public enum CalledBoardRecognizer {
         var layout = CalledBoardLayout.fit(text.numbers)
         if layout == nil {
             // In a photo of a whole stage screen the board's numbers can be too small to read.
-            // Look again, a piece at a time, so each piece's text is bigger.
-            let tiles = try tiledText(in: upright)
+            // Look again, a piece at a time, using all the detail the photo has.
+            let detailed = BoardRecognizer.uprightImage(image, orientation: orientation, context: context,
+                                                        maxDimension: detailedDimension)
+            let tiles = try tiledText(in: detailed ?? upright)
             text.numbers += tiles.numbers
+            text.countLabels += tiles.countLabels
             if text.shownCount == nil { text.shownCount = tiles.shownCount }
             layout = CalledBoardLayout.fit(text.numbers)
         }
@@ -66,23 +80,28 @@ public enum CalledBoardRecognizer {
         guard let pixels = PixelBuffer(upright) else { return nil }
 
         var brightness: [Int: Double] = [:]
+        var contrast: [Int: Double] = [:]
         var boxes: [Int: CGRect] = [:]
         for number in BingoColumn.validNumbers {
             let box = layout.box(for: number)
-            brightness[number] = pixels.textBrightness(in: box)
+            (brightness[number], contrast[number]) = pixels.textBrightness(in: box)
             boxes[number] = CGRect(x: box.x - box.width / 2, y: box.y - box.height / 2, width: box.width, height: box.height)
         }
-        let result = CalledBoardClassifier.classify(brightness)
+        let result = CalledBoardClassifier.classify(brightness, contrast: contrast)
         // Only trust the colour if exactly one lit number has it.
         let green = result.called.filter { pixels.isGreen(in: layout.box(for: $0)) }
+
+        let count = text.shownCount ?? stageCount(in: text)
+        let ball = stageBall(in: text, layout: layout)
 
         return CalledBoardReading(
             called: result.called,
             uncertain: result.uncertain,
             foundCount: layout.found.count,
-            shownCount: text.shownCount,
+            shownCount: count,
+            unlitBall: ball.flatMap { result.called.contains($0) ? nil : $0 },
             latest: green.count == 1 ? green.first : nil,
-            isClear: result.separation >= clearSeparation,
+            isClear: result.isClear,
             brightness: brightness,
             isVertical: layout.isVertical,
             boxes: boxes,
@@ -102,6 +121,38 @@ public enum CalledBoardRecognizer {
     struct RecognizedText {
         var numbers: [BoxedNumber] = []
         var shownCount: Int?
+        /// Where the word "Count" is (the stage screen has its number underneath).
+        var countLabels: [CGRect] = []
+    }
+
+    /// The number under the word "Count" on the stage screen.
+    static func stageCount(in text: RecognizedText) -> Int? {
+        // If one reading only caught part of the number (1 of 17), the longer one is right.
+        text.numbers
+            .filter { number in text.countLabels.contains { isCount(number, under: $0) } }
+            .map(\.number)
+            .max()
+    }
+
+    private static func isCount(_ number: BoxedNumber, under label: CGRect) -> Bool {
+        number.height > label.height * 0.5
+            && abs(number.x - label.midX) < label.width * 0.5
+            && number.y > label.midY && number.y < label.midY + label.height * 3
+    }
+
+    /// The number on the stage screen's big ball: much bigger than the board's own numbers and
+    /// above the board. The screen shows either the same ball on both sides, or a ball and the
+    /// count, so a lone big number without a "Count" to rule out could be either: that's nil.
+    static func stageBall(in text: RecognizedText, layout: CalledBoardLayout) -> Int? {
+        let boardTop = BingoColumn.validNumbers.map { layout.box(for: $0).y }.min() ?? 0
+        let big = text.numbers.filter { number in
+            BingoColumn.validNumbers.contains(number.number)
+                && number.height > layout.typicalHeight * 1.8 && number.y < boardTop
+                && !text.countLabels.contains { isCount(number, under: $0) }
+        }
+        guard let ball = big.first, big.allSatisfy({ $0.number == ball.number }) else { return nil }
+        let shownTwice = big.contains { abs($0.x - ball.x) > ball.width * 2 }
+        return shownTwice || !text.countLabels.isEmpty ? ball.number : nil
     }
 
     static func recognizedText(in image: CGImage) throws -> RecognizedText {
@@ -122,6 +173,11 @@ public enum CalledBoardRecognizer {
             // A whole row ("1 16 31 46 61") often comes back as one piece of text;
             // ask for the box of each word separately.
             for word in string.split(whereSeparator: \.isWhitespace) {
+                if word.uppercased() == "COUNT" {
+                    let box = (try? candidate.boundingBox(for: word.startIndex..<word.endIndex))?.boundingBox
+                        ?? observation.boundingBox
+                    result.countLabels.append(CGRect(x: box.minX, y: 1 - box.maxY, width: box.width, height: box.height))
+                }
                 guard case .number(let number)? = NumberToken.value(from: String(word)) else { continue }
                 let box = (try? candidate.boundingBox(for: word.startIndex..<word.endIndex))?.boundingBox
                     ?? observation.boundingBox
@@ -150,6 +206,7 @@ public enum CalledBoardRecognizer {
                                     width: tileSize, height: tileSize)
                 let text = try recognizedText(in: image, region: region)
                 result.numbers += text.numbers
+                result.countLabels += text.countLabels
                 if result.shownCount == nil { result.shownCount = text.shownCount }
             }
         }
@@ -176,6 +233,10 @@ public enum CalledBoardRecognizer {
             moved.width *= scaleX
             moved.height *= scaleY
             return moved
+        }
+        text.countLabels = text.countLabels.map {
+            CGRect(x: x0 + $0.minX * scaleX, y: y0 + $0.minY * scaleY,
+                   width: $0.width * scaleX, height: $0.height * scaleY)
         }
         return text
     }
@@ -246,24 +307,21 @@ struct PixelBuffer {
         }
     }
 
-    /// How strongly the text in this box stands out from what's around it, 0–1.
+    /// How bright the text in this box is, and how much it stands out from what's behind it, 0–1.
     ///
     /// Measures the green channel (or perceived brightness, if higher). The ship's tablets show
     /// called numbers in white and the latest call in green — both count as lit — but show in
     /// red the number a "1 away" card still needs, which hasn't been called, so red must count
-    /// as dim. Compares the brightest pixels (the text strokes) with the dimmer ones (the
-    /// background), so glare or a darker corner of the photo shifts both and cancels out.
-    /// Bigger, bolder text (how the stage screen shows called numbers) also scores higher, as
-    /// more of the box is bright.
-    func textBrightness(in box: (x: Double, y: Double, width: Double, height: Double)) -> Double {
+    /// as dim. The brightest few pixels are the text strokes; the dimmer ones are the background.
+    func textBrightness(in box: (x: Double, y: Double, width: Double, height: Double)) -> (strokes: Double, contrast: Double) {
         var values: [Double] = []
         forEachPixel(in: box) { red, green, blue in
             values.append(max(green, 0.299 * red + 0.587 * green + 0.114 * blue) / 255)
         }
-        guard !values.isEmpty else { return 0 }
+        guard !values.isEmpty else { return (0, 0) }
         values.sort()
-        let text = values[Int(Double(values.count - 1) * 0.95)]
+        let strokes = values[Int(Double(values.count - 1) * 0.97)]
         let background = values[Int(Double(values.count - 1) * 0.2)]
-        return text - background
+        return (strokes, strokes - background)
     }
 }

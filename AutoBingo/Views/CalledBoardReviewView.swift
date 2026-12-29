@@ -39,6 +39,13 @@ struct CalledBoardReviewView: View {
                         .foregroundStyle(.warning)
                 }
             }
+            if let ball = reading.unlitBall {
+                Label(selection.contains(ball)
+                      ? "Includes \(BingoColumn.label(for: ball)) from the ball. The board hasn't lit it yet."
+                      : "\(BingoColumn.label(for: ball)) is on the ball but isn't lit on the board. Tap it below to add it.",
+                      systemImage: "info.circle")
+                    .foregroundStyle(.secondary)
+            }
             if !reading.isClear {
                 Label("Lit and unlit numbers were hard to tell apart in this photo. Please check every number, or retake it closer.",
                       systemImage: "eye")

@@ -95,7 +95,8 @@ func readCalledBoard(_ image: CGImage, _ orientation: CGImagePropertyOrientation
     }
     print("   \(reading.isVertical ? "Tall columns" : "Long rows"); text found for \(reading.foundCount) of 75 numbers.")
     print("   \(reading.called.count) lit\(reading.shownCount.map { " (screen says \($0) called)" } ?? "")"
-          + "\(reading.isClear ? "" : " — NOT a clear split, treat as a guess")"
+          + "\(reading.isClear ? "" : " — NOT clear, treat as a guess")"
+          + "\(reading.unlitBall.map { "; ball \(BingoColumn.label(for: $0)) not lit yet" } ?? "")"
           + "\(reading.latest.map { "; latest \(BingoColumn.label(for: $0))" } ?? "")")
     print("   *n* = lit, [n] = please check, value = measured brightness")
     for letter in BingoColumn.allCases {

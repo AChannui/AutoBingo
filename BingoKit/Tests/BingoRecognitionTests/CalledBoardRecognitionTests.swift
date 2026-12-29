@@ -2,6 +2,7 @@ import BingoKit
 import CoreGraphics
 import CoreText
 import Foundation
+import ImageIO
 import Testing
 @testable import BingoRecognition
 
@@ -49,6 +50,47 @@ struct CalledBoardLayoutTests {
         #expect(abs(box.y - (0.1 + 3 * 0.05)) < 0.001)
     }
 
+    @Test func placesTheFarEndOfABoardSeenAtAnAngle() throws {
+        // The far end of each row is squeezed together. Its last numbers weren't read.
+        func seen(_ n: Int) -> (x: Double, y: Double) {
+            let letter = Double((n - 1) / 15), step = Double((n - 1) % 15)
+            let depth = 1 + step * 0.03
+            return (0.1 + step * 0.07 / depth, 0.5 + (letter - 2) * 0.05 / depth)
+        }
+        let numbers = (1...75).filter { $0 % 15 != 0 }.map {
+            BoxedNumber(number: $0, x: seen($0).x, y: seen($0).y)
+        }
+        let layout = try #require(CalledBoardLayout.fit(numbers))
+        #expect(layout.found.count == 70)
+        for n in [15, 45, 75] {
+            #expect(abs(layout.box(for: n).x - seen(n).x) < 0.003)
+            #expect(abs(layout.box(for: n).y - seen(n).y) < 0.003)
+        }
+    }
+
+    @Test func stageCountAndBall() throws {
+        let layout = try #require(CalledBoardLayout.fit(boardNumbers(tall: false, origin: (0.2, 0.5), letterSpacing: 0.05)))
+        let ball = BoxedNumber(number: 23, x: 0.2, y: 0.3, width: 0.06, height: 0.05)
+        let count = BoxedNumber(number: 6, x: 0.8, y: 0.3, width: 0.03, height: 0.05)
+        let label = CGRect(x: 0.75, y: 0.2, width: 0.1, height: 0.05)
+        typealias Text = CalledBoardRecognizer.RecognizedText
+
+        let both = Text(numbers: [ball, count], countLabels: [label])
+        #expect(CalledBoardRecognizer.stageCount(in: both) == 6)
+        #expect(CalledBoardRecognizer.stageBall(in: both, layout: layout) == 23)
+
+        // Part of the count read separately doesn't hide the whole of it.
+        let whole = BoxedNumber(number: 17, x: 0.8, y: 0.3, width: 0.05, height: 0.05)
+        let part = BoxedNumber(number: 1, x: 0.79, y: 0.3, width: 0.02, height: 0.05)
+        #expect(CalledBoardRecognizer.stageCount(in: Text(numbers: [part, whole], countLabels: [label])) == 17)
+
+        // One big number with no "Count" read could be the count itself, so don't call it a ball.
+        #expect(CalledBoardRecognizer.stageBall(in: Text(numbers: [count]), layout: layout) == nil)
+        var otherSide = ball
+        otherSide.x = 0.8
+        #expect(CalledBoardRecognizer.stageBall(in: Text(numbers: [ball, otherSide]), layout: layout) == 23)
+    }
+
     @Test func aBingoCardIsNotACallersBoard() {
         let card = sampleCard.enumerated().flatMap { row, numbers in
             numbers.enumerated().compactMap { column, n in
@@ -83,6 +125,37 @@ struct CalledBoardClassifierTests {
         let result = CalledBoardClassifier.classify(brightness)
         #expect(result.uncertain.contains(8))
         #expect(result.called.isSuperset(of: [5, 6, 7]))
+    }
+
+    /// Uneven stage light: dim numbers go from 0.52 at one end of the board to 0.74 at the other.
+    static func unevenLight(_ n: Int) -> Double {
+        0.52 + Double((n - 1) % 15) * 0.015 + Double((n - 1) / 15) * 0.002 + Double(n * 7 % 5) * 0.003
+    }
+
+    @Test func blankBoardHasNothingLit() {
+        let brightness = Dictionary(uniqueKeysWithValues: (1...75).map { ($0, Self.unevenLight($0)) })
+        let result = CalledBoardClassifier.classify(brightness)
+        #expect(result.called.isEmpty)
+        #expect(result.uncertain.isEmpty)
+        #expect(result.isClear)
+    }
+
+    @Test(arguments: [[1], [1, 75], [16, 23, 43]])
+    func fewLitNumbersStandOutFromUnevenLight(lit: [Int]) {
+        // Lit numbers at the dark end are no brighter than dim ones at the bright end.
+        var brightness = Dictionary(uniqueKeysWithValues: (1...75).map { ($0, Self.unevenLight($0)) })
+        for n in lit { brightness[n]! += 0.15 }
+        let result = CalledBoardClassifier.classify(brightness)
+        #expect(result.called == Set(lit))
+        #expect(result.isClear)
+    }
+
+    @Test func spotlitDimNumberIsNotLit() {
+        var brightness: [Int: Double] = [:], contrast: [Int: Double] = [:]
+        for n in 1...75 { (brightness[n], contrast[n]) = (0.5, 0.08) }
+        for n in [3, 5, 61] { (brightness[n], contrast[n]) = (0.86, 0.44) }
+        (brightness[49], contrast[49]) = (0.75, 0.08)   // a spotlight brightens what's behind it too
+        #expect(CalledBoardClassifier.classify(brightness, contrast: contrast).called == [3, 5, 61])
     }
 
     @Test func shownCount() {
@@ -160,7 +233,61 @@ struct CalledBoardRecognitionTests {
         #expect(reading.latest == nil)
     }
 
+    @Test func ballCountsUnlessTheScreenDisagrees() async throws {
+        let image = Self.renderBoard(tall: false, called: Self.called, latest: nil, needed: nil)
+        var reading = try #require(try await CalledBoardRecognizer.recognize(image))
+        #expect(reading.calledIncludingBall == Self.called)
+        reading.unlitBall = 23
+        #expect(reading.calledIncludingBall == Self.called.union([23]))
+        reading.shownCount = Self.called.count + 1
+        #expect(reading.calledIncludingBall == Self.called.union([23]))
+        reading.shownCount = Self.called.count
+        #expect(reading.calledIncludingBall == Self.called)
+    }
+
     @Test func aCardPhotoIsNotABoard() async throws {
         #expect(try await CalledBoardRecognizer.recognize(BoardVisionTests.renderCard()) == nil)
+    }
+}
+
+/// Real photos of the stage screen from a cruise, from a blank board to 38 numbers called.
+/// They show other passengers, so they aren't in git: these tests are skipped without them.
+@Suite("Real photos of the caller's board", .serialized)
+struct CalledBoardPhotoTests {
+    static let tenCalled: Set<Int> = [1, 16, 21, 23, 29, 31, 43, 45, 63, 74]
+    static let elevenCalled: Set<Int> = [5, 6, 9, 10, 12, 13, 61, 62, 66, 68, 72]
+    static let thirtySevenCalled: Set<Int> = [
+        3, 5, 6, 8, 11, 13, 16, 18, 25, 26, 27, 28, 29, 34, 37, 38, 41, 45, 46, 48, 49, 51, 53, 54, 55, 56,
+        58, 59, 60, 61, 62, 63, 68, 69, 70, 71, 72,
+    ]
+
+    /// What's lit in each photo, found by looking at it.
+    static let lit: [String: Set<Int>] = [
+        "IMG_0007": [],
+        "IMG_0008": [16, 23, 43],
+        "IMG_0009": tenCalled,
+        "IMG_0010": tenCalled,
+        "IMG_0012": tenCalled,
+        "IMG_0013": elevenCalled,
+        "IMG_0014": elevenCalled.union([3, 67]),
+        "IMG_0015": [19, 74],
+        "IMG_0016": [19, 74],
+        "IMG_0017": [19, 26, 47, 53, 74],
+        "IMG_0018": [15, 19, 20, 23, 26, 47, 48, 50, 51, 53, 54, 55, 58, 67, 69, 74],
+        "IMG_0019": thirtySevenCalled.union([23]),
+        "IMG_0020": thirtySevenCalled,
+    ]
+
+    static var available: [String] {
+        lit.keys.sorted().filter { FileManager.default.fileExists(atPath: SheetPhotoTests.url($0).path) }
+    }
+
+    @Test(.enabled(if: !available.isEmpty), arguments: available)
+    func readsExactlyTheLitNumbers(name: String) async throws {
+        let source = try #require(CGImageSourceCreateWithURL(SheetPhotoTests.url(name) as CFURL, nil))
+        let image = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
+        let reading = try #require(try await CalledBoardRecognizer.recognize(image))
+        #expect(reading.called == Self.lit[name])
+        #expect(reading.isClear)
     }
 }

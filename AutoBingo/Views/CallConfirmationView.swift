@@ -114,6 +114,13 @@ struct CallConfirmationView: View {
                 .foregroundStyle(.warning)
         }
 
+        if !candidates.isEmpty && !readAsSingleCall {
+            Label("Couldn't read the whole board in this photo, so this is one number only. To update every number, crop to the board, or retake it closer and steadier.",
+                  systemImage: "info.circle")
+                .font(.subheadline)
+                .foregroundStyle(.warning)
+        }
+
         VStack(spacing: 4) {
             Text(parsed.map(BingoColumn.label(for:)) ?? "—")
                 .font(.system(size: 72, weight: .heavy, design: .rounded))
@@ -209,7 +216,7 @@ struct CallConfirmationView: View {
 
     private func applyBoard() {
         guard case .board(let reading) = phase else { return }
-        store.replaceCalls(with: boardSelection, latest: reading.latest)
+        store.replaceCalls(with: boardSelection, latest: reading.latest ?? reading.unlitBall)
         dismiss()
     }
 
@@ -268,7 +275,7 @@ struct CallConfirmationView: View {
         do {
             if !readAsSingleCall,
                let reading = try await CalledBoardRecognizer.recognize(cgImage, orientation: image.visionOrientation) {
-                boardSelection = reading.called
+                boardSelection = reading.calledIncludingBall
                 phase = .board(reading)
                 return
             }

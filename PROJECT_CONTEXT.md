@@ -104,13 +104,25 @@ them), `past-games.json` (finished games with names and notes) and `board-photos
   the earlier number, marked for checking, where a rescan finds nothing.
 - Known weak spot: Vision sometimes skips a lone single digit, usually in the B column.
 
+### How the caller's board is read
+
+- `CalledBoardLayout` finds the 75 numbers' spots from the ones Vision reads. `BoardPerspective` allows
+  for the photo's angle, so numbers that weren't read don't land on the board's bright frame.
+- `CalledBoardClassifier` compares how bright each number's strokes are, allowing for uneven light across
+  the screen, and can decide that nothing is lit. Contrast is only used to rule out spotlit dim numbers.
+- The stage screen shows a new ball, and adds it to "Count", a moment before the board lights it. The
+  reading reports it as `unlitBall`, and `calledIncludingBall` adds it when the count agrees.
+- If no board is found, `CallConfirmationView` reads one number instead and says that's what it did.
+- Vision reads differently in the simulator than on the Mac, so check photos in both.
+- Known limits: motion blur (`IMG_0011`) and very faint photos (`IMG_5744`, `IMG_5745`) find no board.
+
 ## 4. Build, test and run
 
 Use `dev.sh` from the repo root. Last checked with Xcode 27.2.
 
 | Command | What it does |
 |---|---|
-| `./dev.sh test` | All tests. 134 pass: 88 rules, 46 recognition (about 35 seconds for recognition) |
+| `./dev.sh test` | All tests. 141 pass: 88 rules, 53 recognition (about 50 seconds for recognition) |
 | `./dev.sh build` / `run` | Build, or build and launch, in the simulator (iPhone 16 Pro unless `SIM_NAME` is set) |
 | `./dev.sh screenshot [out.png]` | Save a picture of the simulator |
 | `./dev.sh photos` | Add `TestPhotos/` to the simulator's Photos |
@@ -118,7 +130,8 @@ Use `dev.sh` from the repo root. Last checked with Xcode 27.2.
 | `./dev.sh demo-call` / `demo-board` / `demo-bulk` / `demo-sheet <photo>` | Open the app on that photo and take a screenshot. `FIX=1,0 ./dev.sh demo-sheet …` also opens Fix for one card (side 0–1, position 0–2) |
 
 - The tests in `SheetPhotoTests` need four of the test photos (`IMG_2347`, `IMG_2348`, `IMG_3840`,
-  `IMG_3841`) and are skipped without them.
+  `IMG_3841`) and are skipped without them. `CalledBoardPhotoTests` does the same with 13 stage screen
+  photos (`IMG_0007` to `IMG_0020`, without the blurred `IMG_0011`).
 - To run the two test targets side by side, build once with `swift build --build-tests` in `BingoKit`,
   then use `swift test --skip-build --filter BingoKitTests` and `--filter BingoRecognitionTests`.
 - Running several OCR processes at once made Vision fail one time. Run `bingo-ocr` one at a time.
@@ -252,6 +265,9 @@ caller's-board photos or saving photos to the Photos app. `README.md` covers all
 
 Newest first. Add a line when you finish a piece of work.
 
+- **2026-12-29**: Fixed false positives when reading the caller's board with few or no numbers called
+  (branch `called-board-photos`, not merged yet). A photo of the board now also adds the newest ball, and
+  the app says so when it could only read one number. 13 of 14 new stage photos read exactly; the other is blurred.
 - **2026-12-29**: Cards and groups can be archived, which hides them from Cards, groups and New game
   until they're restored. Tested by Alex and merged into `main`.
 - **2026-12-28**: Squares that can't be part of any win are blank during play, and a number that only
