@@ -3,8 +3,7 @@
 Read this first if you're a new chat, agent or developer picking up the project. It says where
 everything is, how work gets done, what's finished and what's next.
 
-Last checked against the code: 2026-12-29. Everything described here is on `main`, except the caller's board
-changes marked "not merged yet", which are on `called-board-photos`.
+Last checked against the code: 2026-12-29. Everything described here is on `main`.
 
 Other docs: [README.md](README.md) (features and commands) and [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md)
 (design decisions, how rules and sheet reading work). Section 8 below lists where the app differs from
@@ -27,7 +26,7 @@ how close each one is and announces BINGO. Everything runs on the phone, with no
 | Repo on Alex's Mac | `~/PersonalProjects/AutoBingo` |
 | GitHub | https://github.com/AChannui/AutoBingo (**public**; don't commit anything private) |
 | Branch | `main`; all changes are made on feature branches |
-| Open branches | `called-board-photos`: better reading of the caller's board. On the Mac only, not merged or pushed yet. Merged branches are deleted |
+| Open branches | None. Merged branches are deleted |
 | To-do / feature list | Claude doc, not in the repo: https://claude.ai/artifact/WTcqLxCxzKTzytLz3NDHma ("Cruise Bingo feature ideas and todo list"). Tick items there when they're done |
 | Test photos | `TestPhotos/` on the Mac only (28 photos: 14 older ones, and `IMG_0007` to `IMG_0020` of the stage screen from a cruise). Git ignores them because they're large, show other passengers and may contain location data |
 
@@ -106,8 +105,6 @@ them), `past-games.json` (finished games with names and notes) and `board-photos
 - Known weak spot: Vision sometimes skips a lone single digit, usually in the B column.
 
 ### How the caller's board is read
-
-On branch `called-board-photos`, not merged yet:
 
 - `CalledBoardLayout` finds the 75 numbers' spots from the ones Vision reads. `BoardPerspective` allows
   for the photo's angle, so numbers that weren't read don't land on the board's bright frame.
@@ -211,7 +208,7 @@ Phases 1 to 4, sheet scanning, past games and the UI overhaul are done and on `m
 | Calls: typing, duplicate check, undo, history for this game | `CallParser`, `CallEntryView`, `CallHistoryView` |
 | Call from a photo, always confirmed | `CallRecognizer`, `CallConfirmationView` |
 | Replace all calls from a photo of the caller's board | `CalledBoardRecognizer`, `CalledBoardReviewView` |
-| Not merged yet: blank and nearly blank boards read correctly, the newest ball is included, and the app says so when it could only read one number | `CalledBoardClassifier`, `BoardPerspective`, `CallConfirmationView` |
+| Blank and nearly blank boards read correctly, the newest ball is included, and the app says so when it could only read one number | `CalledBoardClassifier`, `BoardPerspective`, `CallConfirmationView` |
 | Scan one card, or many one after another | `BoardRecognizer`, `BulkScanButtons`, `BoardEditorView` |
 | Scan sheet of 6 | `SheetReader`, `SheetRecognizer`, `SheetReviewView`, `SheetCardFixView` |
 | Camera photos also saved to the Photos app | `PhotoLibrarySaver`, `CameraPicker` |
@@ -246,11 +243,10 @@ off and many games hide numbers. (Photos of the caller's board on a tablet do wo
 ## 9. What's next
 
 The to-do doc has the full list; this is its "Now" section, less what's finished:
-- Try `called-board-photos` on the iPhone, then merge it if Alex is happy with it.
-- Turn the rest of the older test photos into regression tests. Done for the 4 sheet photos and, on
-  `called-board-photos`, 13 stage photos.
+- Turn the rest of the older test photos into regression tests. Done for the 4 sheet photos and
+  13 stage photos.
 - Read very faint and motion-blurred photos of the stage screen (`IMG_5744`, `IMG_5745`, `IMG_0011`).
-  Uneven light and angled shots are handled on `called-board-photos`.
+  Uneven light and angled shots are handled.
 - Play a full practice game on the iPhone.
 - Add an app icon (the icon set is empty).
 
@@ -273,7 +269,7 @@ caller's-board photos or saving photos to the Photos app. `README.md` covers all
 Newest first. Add a line when you finish a piece of work.
 
 - **2026-12-29**: Fixed false positives when reading the caller's board with few or no numbers called
-  (branch `called-board-photos`, not merged yet). A photo of the board now also adds the newest ball, and
+  (merged into `main`). A photo of the board now also adds the newest ball, and
   the app says so when it could only read one number. 13 of 14 new stage photos read exactly; the other is blurred.
 - **2026-12-29**: Cards and groups can be archived, which hides them from Cards, groups and New game
   until they're restored. Tested by Alex and merged into `main`.
