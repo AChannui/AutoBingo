@@ -29,8 +29,9 @@ caller's screen). The app marks every board, tells you how close each one is, an
   saved are pointed out.
 - **Call photos**: read the called number from a photo of the bingo screen, with a
   confirmation step before it's applied.
-- **Caller's board photos**: read every lit number from a photo of the caller's full board
-  and replace the called numbers in one go.
+- **Caller's board photos**: read every lit number from a photo of the caller's full board, plus the
+  newest ball if the board hasn't lit it yet, and replace the called numbers in one go. If the board
+  can't be read, the app says so and reads just the one called number.
 - **Winning rules**: five in a row, chosen B/I/N/G/O columns, shapes (2×2, 3×2, T, blackout
   or a custom drawn pattern) placed anywhere, at corners, or exactly as drawn, with
   "any one", "at least N" or "all" occurrences. Free center can be turned on or off.

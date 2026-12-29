@@ -3,7 +3,8 @@
 Read this first if you're a new chat, agent or developer picking up the project. It says where
 everything is, how work gets done, what's finished and what's next.
 
-Last checked against the code: 2026-12-24, after merging the pattern library and saved patterns into `main`.
+Last checked against the code: 2026-12-29. Everything described here is on `main`, except the caller's board
+changes marked "not merged yet", which are on `called-board-photos`.
 
 Other docs: [README.md](README.md) (features and commands) and [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md)
 (design decisions, how rules and sheet reading work). Section 8 below lists where the app differs from
@@ -26,9 +27,9 @@ how close each one is and announces BINGO. Everything runs on the phone, with no
 | Repo on Alex's Mac | `~/PersonalProjects/AutoBingo` |
 | GitHub | https://github.com/AChannui/AutoBingo (**public**; don't commit anything private) |
 | Branch | `main`; all changes are made on feature branches |
-| Old branches | `multi-board-photo`, `board-library`, `scan-button-icon-color`, `dark-light-mode`, `pattern-library`, `saved-patterns` and `pattern-picker-fix`: all merged, local only and safe to delete |
+| Open branches | `called-board-photos`: better reading of the caller's board. On the Mac only, not merged or pushed yet. Merged branches are deleted |
 | To-do / feature list | Claude doc, not in the repo: https://claude.ai/artifact/WTcqLxCxzKTzytLz3NDHma ("Cruise Bingo feature ideas and todo list"). Tick items there when they're done |
-| Test photos | `TestPhotos/` on the Mac only (12 photos). Git ignores them because they're large, personal and may contain location data |
+| Test photos | `TestPhotos/` on the Mac only (28 photos: 14 older ones, and `IMG_0007` to `IMG_0020` of the stage screen from a cruise). Git ignores them because they're large, show other passengers and may contain location data |
 
 Expected uncommitted changes: `AutoBingo.xcodeproj/project.pbxproj` always shows as modified, because
 Alex's signing team is set there (see section 4).
@@ -106,6 +107,8 @@ them), `past-games.json` (finished games with names and notes) and `board-photos
 
 ### How the caller's board is read
 
+On branch `called-board-photos`, not merged yet:
+
 - `CalledBoardLayout` finds the 75 numbers' spots from the ones Vision reads. `BoardPerspective` allows
   for the photo's angle, so numbers that weren't read don't land on the board's bright frame.
 - `CalledBoardClassifier` compares how bright each number's strokes are, allowing for uneven light across
@@ -146,7 +149,7 @@ Use `dev.sh` from the repo root. Last checked with Xcode 27.2.
    saved boards.
 4. The signing profile lasts 7 days, as with a free Apple ID. After that the app won't open until it's
    run from Xcode again. Installing over the top normally keeps the boards; deleting the app loses
-   them. The profile on the Mac now expires 2026-12-26.
+   them.
 
 ## 5. Patterns and conventions
 
@@ -208,6 +211,7 @@ Phases 1 to 4, sheet scanning, past games and the UI overhaul are done and on `m
 | Calls: typing, duplicate check, undo, history for this game | `CallParser`, `CallEntryView`, `CallHistoryView` |
 | Call from a photo, always confirmed | `CallRecognizer`, `CallConfirmationView` |
 | Replace all calls from a photo of the caller's board | `CalledBoardRecognizer`, `CalledBoardReviewView` |
+| Not merged yet: blank and nearly blank boards read correctly, the newest ball is included, and the app says so when it could only read one number | `CalledBoardClassifier`, `BoardPerspective`, `CallConfirmationView` |
 | Scan one card, or many one after another | `BoardRecognizer`, `BulkScanButtons`, `BoardEditorView` |
 | Scan sheet of 6 | `SheetReader`, `SheetRecognizer`, `SheetReviewView`, `SheetCardFixView` |
 | Camera photos also saved to the Photos app | `PhotoLibrarySaver`, `CameraPicker` |
@@ -218,7 +222,8 @@ Phases 1 to 4, sheet scanning, past games and the UI overhaul are done and on `m
 | Light and dark mode | `StatusColors` |
 | UI overhaul: Home, Play, New game, Cards, Patterns, pause/resume, BINGO takeover, screen awake while playing, numpad, tap-to-call, redo. See `UI_DESIGN.md` | `HomeView`, `PlayView`, `NewGameView`, `CardsView`, `PatternsView` |
 | Favorites, edit originals, copies, hide/restore built-ins; Five in a row always the default | `PatternLibrary`, `SavedPatternList` |
-| Squares the rule can't use are left blank during play | `WinningRule.usableCells`, `BoardCardView`, `PlayView` |
+| Squares the rule can't use are left blank during play, and a number that only lands on one is a miss | `WinningRule.usableCells`, `BoardCardView`, `PlayView` |
+| Only letters the rule uses can be called, on the keypad, numpad, 1-75 board and single-call photos. A photo of the full board still applies every number it shows | `BingoGame.callableColumns`, `GameStore.notAllowedMessage` |
 | Archive cards and groups, and restore them. A group is archived when all its cards are; that's worked out, not stored | `BingoGame.archivedBoardIDs`, `ArchivedCardsView`, `CardsView` |
 | Review status for cards and groups, saved across restarts | `GameStore.reviewCount`, `UncheckedSquares` |
 
@@ -241,9 +246,11 @@ off and many games hide numbers. (Photos of the caller's board on a tablet do wo
 ## 9. What's next
 
 The to-do doc has the full list; this is its "Now" section, less what's finished:
-- Run the OCR commands on all 12 test photos, write down the misses, fix them and turn the photos into
-  regression tests. Done so far for the 4 sheet photos only.
-- Handle glare, dim light and angled shots of the stage screen.
+- Try `called-board-photos` on the iPhone, then merge it if Alex is happy with it.
+- Turn the rest of the older test photos into regression tests. Done for the 4 sheet photos and, on
+  `called-board-photos`, 13 stage photos.
+- Read very faint and motion-blurred photos of the stage screen (`IMG_5744`, `IMG_5745`, `IMG_0011`).
+  Uneven light and angled shots are handled on `called-board-photos`.
 - Play a full practice game on the iPhone.
 - Add an app icon (the icon set is empty).
 
