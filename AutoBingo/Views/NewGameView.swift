@@ -35,10 +35,10 @@ struct NewGameView: View {
 
     var body: some View {
         List {
-            if !game.groups.isEmpty {
+            if !game.unarchivedGroups.isEmpty {
                 Section {
                     LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
-                        ForEach(game.groups) { groupButton($0) }
+                        ForEach(game.unarchivedGroups) { groupButton($0) }
                     }
                     .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
                     .listRowBackground(Color.clear)
@@ -48,17 +48,19 @@ struct NewGameView: View {
             }
 
             Section {
-                if game.boards.isEmpty {
-                    Text("No saved cards yet. Add some from Add cards on the home screen.")
+                if game.unarchivedBoards.isEmpty {
+                    Text(game.boards.isEmpty
+                         ? "No saved cards yet. Add some from Add cards on the home screen."
+                         : "All your cards are archived. Restore some from Add cards on the home screen.")
                         .foregroundStyle(.secondary)
                 } else {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 92), spacing: 6)], spacing: 6) {
-                        ForEach(game.boards) { cardButton($0) }
+                        ForEach(game.unarchivedBoards) { cardButton($0) }
                     }
                     .padding(.vertical, 4)
                 }
             } header: {
-                Text("Cards to play (\(picked.count) of \(game.boards.count))")
+                Text("Cards to play (\(picked.count) of \(game.unarchivedBoards.count))")
             } footer: {
                 Text("Pick a group, or tap single cards to add or take them out.")
             }

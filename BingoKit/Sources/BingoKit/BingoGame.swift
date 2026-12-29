@@ -15,6 +15,9 @@ public struct BingoGame: Codable, Hashable, Sendable {
     }
     /// The boards in play, in the order they were switched on. Only these are marked and checked for wins.
     public private(set) var activeBoardIDs: [UUID]
+    /// Saved boards put away: kept with their numbers and groups, but left out of groups and of
+    /// picking boards to play until they're restored. An archived board is never in play.
+    public private(set) var archivedBoardIDs: Set<UUID>
     public private(set) var calls: [Int] {
         didSet {
             if calls.isEmpty { startedAt = nil } else if startedAt == nil { startedAt = Date() }
@@ -30,6 +33,7 @@ public struct BingoGame: Codable, Hashable, Sendable {
         boards: [BingoBoard] = [],
         groups: [BoardGroup] = [],
         activeBoardIDs: [UUID]? = nil,
+        archivedBoardIDs: Set<UUID> = [],
         calls: [Int] = [],
         startedAt: Date? = nil,
         freeCenter: Bool = true,
@@ -37,7 +41,8 @@ public struct BingoGame: Codable, Hashable, Sendable {
     ) {
         self.boards = boards
         self.groups = groups
-        self.activeBoardIDs = activeBoardIDs ?? boards.map(\.id)
+        self.activeBoardIDs = (activeBoardIDs ?? boards.map(\.id)).filter { !archivedBoardIDs.contains($0) }
+        self.archivedBoardIDs = archivedBoardIDs
         self.calls = calls
         self.startedAt = startedAt
         self.freeCenter = freeCenter
@@ -46,7 +51,7 @@ public struct BingoGame: Codable, Hashable, Sendable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case boards, groups, activeBoardIDs, calls, startedAt, freeCenter, rule
+        case boards, groups, activeBoardIDs, archivedBoardIDs, calls, startedAt, freeCenter, rule
     }
 
     public init(from decoder: Decoder) throws {
@@ -57,6 +62,8 @@ public struct BingoGame: Codable, Hashable, Sendable {
             groups: try container.decodeIfPresent([BoardGroup].self, forKey: .groups) ?? [],
             // Games saved before boards could be switched on and off had every board in play.
             activeBoardIDs: try container.decodeIfPresent([UUID].self, forKey: .activeBoardIDs),
+            // Games saved before boards could be archived have none put away.
+            archivedBoardIDs: try container.decodeIfPresent(Set<UUID>.self, forKey: .archivedBoardIDs) ?? [],
             calls: try container.decode([Int].self, forKey: .calls),
             // Games saved before past games were kept have no start time.
             startedAt: try container.decodeIfPresent(Date.self, forKey: .startedAt),
@@ -133,10 +140,10 @@ public struct BingoGame: Codable, Hashable, Sendable {
         return activeBoardIDs.compactMap { byID[$0] }
     }
 
-    /// Saved boards that aren't in play, in the order they were saved.
+    /// Saved boards that aren't in play or archived, in the order they were saved.
     public var inactiveBoards: [BingoBoard] {
         let active = Set(activeBoardIDs)
-        return boards.filter { !active.contains($0.id) }
+        return unarchivedBoards.filter { !active.contains($0.id) }
     }
 
     public func isActive(_ boardID: UUID) -> Bool {
@@ -146,17 +153,17 @@ public struct BingoGame: Codable, Hashable, Sendable {
     /// Puts a saved board into play (added after the ones already in play), or takes it out.
     public mutating func setActive(_ active: Bool, boardID: UUID) {
         if active {
-            guard boards.contains(where: { $0.id == boardID }), !isActive(boardID) else { return }
+            guard boards.contains(where: { $0.id == boardID }), !isArchived(boardID), !isActive(boardID) else { return }
             activeBoardIDs.append(boardID)
         } else {
             activeBoardIDs.removeAll { $0 == boardID }
         }
     }
 
-    /// Makes exactly these boards the ones in play, in this order.
+    /// Makes exactly these boards the ones in play, in this order. Archived boards are skipped.
     public mutating func setActiveBoards(_ boardIDs: [UUID]) {
         var seen = Set<UUID>()
-        activeBoardIDs = boardIDs.filter { seen.insert($0).inserted }
+        activeBoardIDs = boardIDs.filter { !isArchived($0) && seen.insert($0).inserted }
         forgetDeletedBoards()
     }
 
@@ -184,6 +191,47 @@ public struct BingoGame: Codable, Hashable, Sendable {
             return Int(board.name.dropFirst("Board ".count))
         }
         return "Board \((used.max() ?? 0) + 1)"
+    }
+
+    // MARK: Archived boards
+
+    /// Saved boards that can be picked for a game, in the order they were saved.
+    public var unarchivedBoards: [BingoBoard] {
+        boards.filter { !isArchived($0.id) }
+    }
+
+    public var archivedBoards: [BingoBoard] {
+        boards.filter { isArchived($0.id) }
+    }
+
+    public func isArchived(_ boardID: UUID) -> Bool {
+        archivedBoardIDs.contains(boardID)
+    }
+
+    /// Puts saved boards away, taking them out of play, or brings them back (not in play).
+    /// They stay in their groups either way, so restoring one puts it back where it was.
+    public mutating func setArchived(_ archived: Bool, boardIDs: some Sequence<UUID>) {
+        if archived {
+            archivedBoardIDs.formUnion(Set(boardIDs).intersection(boards.map(\.id)))
+            activeBoardIDs.removeAll(where: isArchived)
+        } else {
+            archivedBoardIDs.subtract(boardIDs)
+        }
+    }
+
+    /// Whether every board in the group is archived, which hides the group too. A group with no
+    /// boards isn't archived: it's one that's still being filled.
+    public func isArchived(_ group: BoardGroup) -> Bool {
+        !group.boardIDs.isEmpty && group.boardIDs.allSatisfy(isArchived)
+    }
+
+    /// Groups with something to play, plus empty ones.
+    public var unarchivedGroups: [BoardGroup] {
+        groups.filter { !isArchived($0) }
+    }
+
+    public var archivedGroups: [BoardGroup] {
+        groups.filter { isArchived($0) }
     }
 
     // MARK: Groups
@@ -225,9 +273,9 @@ public struct BingoGame: Codable, Hashable, Sendable {
         groups.first { $0.id == id }
     }
 
-    /// The group's boards, in group order, skipping any that were deleted.
+    /// The group's boards, in group order, skipping any that were deleted or archived.
     public func boards(in group: BoardGroup) -> [BingoBoard] {
-        let byID = Dictionary(uniqueKeysWithValues: boards.map { ($0.id, $0) })
+        let byID = Dictionary(uniqueKeysWithValues: unarchivedBoards.map { ($0.id, $0) })
         return group.boardIDs.compactMap { byID[$0] }
     }
 
@@ -270,8 +318,9 @@ public struct BingoGame: Codable, Hashable, Sendable {
         case playing
     }
 
+    /// Archived boards don't count: a group is fully playing when all it has left to play is.
     public func playState(of group: BoardGroup) -> GroupPlayState {
-        let members = Set(group.boardIDs)
+        let members = Set(group.boardIDs).subtracting(archivedBoardIDs)
         let active = Set(activeBoardIDs)
         let playingMembers = members.intersection(active)
         if members.isEmpty || playingMembers.isEmpty { return .notPlaying }
@@ -288,9 +337,10 @@ public struct BingoGame: Codable, Hashable, Sendable {
         return "Group \((used.max() ?? 0) + 1)"
     }
 
-    /// Drops deleted boards from the play list and from every group.
+    /// Drops deleted boards from the play list, the archive and every group.
     private mutating func forgetDeletedBoards() {
         let saved = Set(boards.map(\.id))
+        if !archivedBoardIDs.isSubset(of: saved) { archivedBoardIDs.formIntersection(saved) }
         if activeBoardIDs.contains(where: { !saved.contains($0) }) {
             activeBoardIDs.removeAll { !saved.contains($0) }
         }

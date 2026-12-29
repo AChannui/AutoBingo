@@ -229,7 +229,7 @@ struct SheetReviewView: View {
     private func notes(_ card: ReviewCard, _ reading: BoardReading) -> some View {
         let empty = Cell.all.filter { !$0.isCenter && reading.numbers[$0.index] == nil }.count
         if let saved = savedBoard(for: card) {
-            Label("Already saved as \(saved.name)", systemImage: "doc.on.doc")
+            Label("Already saved as \(saved.name)\(store.game.isArchived(saved.id) ? " (archived)" : "")", systemImage: "doc.on.doc")
                 .font(.caption)
                 .foregroundStyle(.warning)
         }

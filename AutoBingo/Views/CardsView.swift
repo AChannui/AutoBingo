@@ -9,6 +9,8 @@ struct CardsView: View {
     @State private var sheetPhoto: CroppedPhoto?
     @State private var boardToDelete: BingoBoard?
     @State private var openRoute: BoardsRoute?
+    /// The card or group being archived out of a game that's still going, while asking about it.
+    @State private var archiveToConfirm: UUID?
 
     private var game: BingoGame { store.game }
 
@@ -52,8 +54,13 @@ struct CardsView: View {
             }
 
             Section {
-                ForEach(game.groups) { group in
+                ForEach(game.unarchivedGroups) { group in
+                    let boardIDs = game.boards(in: group).map(\.id)
                     NavigationLink(value: BoardsRoute.group(group.id)) { GroupStatusRow(group: group) }
+                        .swipeActions {
+                            if !boardIDs.isEmpty { archiveAction(group.id, boardIDs: boardIDs) }
+                        }
+                        .archiveConfirmation(name: group.name, boardIDs: boardIDs, isPresented: isConfirmingArchive(group.id))
                 }
                 Button("New group", systemImage: "folder.badge.plus") {
                     let id = store.game.addGroup(name: store.game.nextGroupName(), boardIDs: [])
@@ -65,12 +72,14 @@ struct CardsView: View {
                 Text("Tap a group to rename it, pick its cards, or play it. A card can be in more than one group.")
             }
 
-            Section("All cards (\(game.boards.count))") {
-                if game.boards.isEmpty {
-                    Text("No cards yet. Scan a sheet or a single card above.")
+            Section {
+                if game.unarchivedBoards.isEmpty {
+                    Text(game.boards.isEmpty
+                         ? "No cards yet. Scan a sheet or a single card above."
+                         : "All your cards are archived.")
                         .foregroundStyle(.secondary)
                 }
-                ForEach(game.boards) { board in
+                ForEach(game.unarchivedBoards) { board in
                     NavigationLink(value: BoardsRoute.board(board.id)) {
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
@@ -88,11 +97,13 @@ struct CardsView: View {
                         }
                     }
                     .swipeActions {
+                        archiveAction(board.id, boardIDs: [board.id])
                         // Red but not `.destructive`: that role makes the list remove the row straight
                         // away, which also closes the question attached to it.
                         Button("Delete", systemImage: "trash") { boardToDelete = board }
                             .tint(.red)
                     }
+                    .archiveConfirmation(name: board.name, boardIDs: [board.id], isPresented: isConfirmingArchive(board.id))
                     // On the row, so the question pops up next to the card being deleted.
                     .confirmationDialog(
                         "Delete \(board.name)?",
@@ -103,6 +114,24 @@ struct CardsView: View {
                         Button("Delete card", role: .destructive) { store.removeBoard(id: board.id) }
                     } message: {
                         Text("Its numbers and photo will be removed from the phone.")
+                    }
+                }
+            } header: {
+                Text("All cards (\(game.unarchivedBoards.count))")
+            } footer: {
+                if !game.unarchivedBoards.isEmpty {
+                    Text("Swipe left on a card or group to archive it. Archived ones are kept, but aren't listed here or in New game.")
+                }
+            }
+
+            if !game.archivedBoards.isEmpty {
+                Section {
+                    NavigationLink(value: BoardsRoute.archive) {
+                        LabeledContent {
+                            Text("\(game.archivedBoards.count)")
+                        } label: {
+                            Label("Archived cards", systemImage: "archivebox")
+                        }
                     }
                 }
             }
@@ -123,6 +152,22 @@ struct CardsView: View {
         }
     }
 
+    private func isConfirmingArchive(_ id: UUID) -> Binding<Bool> {
+        Binding(get: { archiveToConfirm == id }, set: { if !$0 { archiveToConfirm = nil } })
+    }
+
+    /// Archives straight away, as it's easy to undo, unless it changes a game that's still going.
+    private func archiveAction(_ id: UUID, boardIDs: [UUID]) -> some View {
+        Button("Archive", systemImage: "archivebox") {
+            if store.archivingAffectsGame(boardIDs) {
+                archiveToConfirm = id
+            } else {
+                withAnimation { store.game.setArchived(true, boardIDs: boardIDs) }
+            }
+        }
+        .tint(.indigo)
+    }
+
     @ViewBuilder
     private func destination(for route: BoardsRoute) -> some View {
         @Bindable var store = store
@@ -135,6 +180,8 @@ struct CardsView: View {
             if let index = store.game.groups.firstIndex(where: { $0.id == id }) {
                 GroupEditorView(group: $store.game.groups[index])
             }
+        case .archive:
+            ArchivedCardsView()
         }
     }
 }

@@ -19,6 +19,8 @@ caller's screen). The app marks every board, tells you how close each one is, an
   stays awake only while playing. There are different buzzes for a hit, a card that's one number
   away and a win, which also shows a full-screen BINGO reminder to go claim it.
 - **Any number of boards**: save boards, group them, and choose which are in play.
+- **Archive**: put away cards or whole groups you're not using, so they don't clutter Cards or New
+  game. They keep their numbers, photos and groups, and can be restored at any time.
 - **Board photos**: read all 25 numbers from a photo of a card using Apple Vision. Squares
   the app isn't sure about are highlighted so you can check them against the photo.
 - **Sheet photos**: one photo of 6 cards (two columns of 3) becomes 6 boards in 2 groups, one

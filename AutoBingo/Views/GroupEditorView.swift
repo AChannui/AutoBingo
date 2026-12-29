@@ -8,13 +8,14 @@ struct GroupEditorView: View {
     @Environment(GameStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State private var confirmingDelete = false
+    @State private var confirmingArchive = false
     @State private var openBoardID: UUID?
 
     var body: some View {
         let game = store.game
         let state = game.playState(of: group)
         let members = game.boards(in: group)
-        let others = game.boards.filter { !group.contains($0.id) }
+        let others = game.unarchivedBoards.filter { !group.contains($0.id) }
 
         let needsReview = store.boardsNeedingReview(in: group)
 
@@ -54,17 +55,34 @@ struct GroupEditorView: View {
                 Text("New cards scanned here are saved and added to \(group.name).")
             }
 
-            Section("In this group (\(members.count))") {
+            Section {
                 if members.isEmpty {
                     Text("Tap a board below to add it.")
                         .foregroundStyle(.secondary)
                 }
                 ForEach(members) { memberRow($0, included: true) }
+            } header: {
+                Text("In this group (\(members.count))")
+            } footer: {
+                let archived = group.boardIDs.count - members.count
+                if archived > 0 {
+                    Text("\(archived) archived card\(archived == 1 ? " isn't" : "s aren't") shown. Restore \(archived == 1 ? "it" : "them") from Archived cards in Cards.")
+                }
             }
 
             if !others.isEmpty {
                 Section("Other saved boards") {
                     ForEach(others) { memberRow($0, included: false) }
+                }
+            }
+
+            if !members.isEmpty {
+                Section {
+                    // Leaves the screen first, as an archived group is no longer listed.
+                    ArchiveButton(title: "Archive group", name: group.name, boardIDs: members.map(\.id),
+                                  isConfirming: $confirmingArchive) { dismiss() }
+                } footer: {
+                    Text("Puts the group and its cards away without deleting them. Cards that are also in another group are hidden there too.")
                 }
             }
 

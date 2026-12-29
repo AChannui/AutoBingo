@@ -34,7 +34,7 @@ and another photo catches anything missed.
 ```
 Home (NavigationStack)
 ├── New game ──Start──▶ Play (full screen) ──Pause──▶ back to Home
-├── Cards ──▶ Card editor, Group editor
+├── Cards ──▶ Card editor, Group editor, Archived cards
 ├── Patterns ──▶ Pattern detail (sheet) ──▶ Edit pattern (sheet)
 └── Past games ("See all") ──▶ Past game detail
 ```
@@ -45,7 +45,8 @@ Home (NavigationStack)
 | Play | `PlayView` | The game. Opens full screen. The only screen that keeps the phone awake. |
 | New game | `NewGameView` | Pick groups or single cards, then the rule, then Start. |
 | Cards | `CardsView` | Sheet of 6, single cards, groups and every card, each with its status. |
-| Group editor | `GroupEditorView` | Rename, tick cards in or out, play it, delete it. |
+| Archived cards | `ArchivedCardsView` | Cards and groups put away, each with Restore. Reached from the bottom of Cards, only when something is archived. |
+| Group editor | `GroupEditorView` | Rename, tick cards in or out, play it, archive it, delete it. |
 | Card editor | `BoardEditorView` (in `BoardSetupView.swift`) | Scan or type one card, check yellow squares. |
 | Patterns | `PatternsView` | Favorites, My patterns, the cruise library, removed patterns. Also the "Choose from Patterns" picker. |
 | Rule editor | `RuleSetupView` | Every winning-rule option. Game mode (Done) or pattern mode (name + Save). |
@@ -133,6 +134,12 @@ the app. `BoardEditorView`, `BoardStatusLabel` and `PendingPhoto` in those files
   never to the whole screen, so on iPhone it pops up right next to your finger.
 - Title is a question naming the thing ("Delete Board 5?"); the message says what's kept or lost.
 - No confirmation for things Undo can take back (calls).
+
+### Archiving
+- Swipe left on a card or group in Cards, or use the button in its editor. Archived cards are left out
+  of Cards, groups, New game and the counts on Home, and are never in play.
+- A group is hidden once all its cards are archived, and comes back when any of them is restored.
+- It's easy to undo, so it only asks first when it would take a card out of a game that's still going.
 
 ### Winning
 - When a board wins, a full-screen navy **BINGO takeover**: yellow star and "BINGO!", the board
@@ -240,6 +247,6 @@ folder.badge.plus (new group), star / star.fill (favorite), exclamationmark.tria
 ## 11. Screenshots and demo launch
 
 Debug builds accept launch arguments to open a screen with sample data:
-`-demoPastGames list` (sample store) plus `-demoScreen play|keypad|newGame|cards|patterns|pastGames`.
+`-demoPastGames list` (sample store) plus `-demoScreen play|keypad|newGame|cards|archived|patterns|pastGames`.
 `-keypadStyle Numpad` opens the keypad on the numpad. `-demoRule "Letter X"` (a cruise pattern) or
 `-demoRule B,O` (any of those columns) sets the sample game's rule.

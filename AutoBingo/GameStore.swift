@@ -257,6 +257,12 @@ final class GameStore {
         uncertainCells[boardID] = reading.uncertainCells
     }
 
+    /// Whether archiving these cards would take any out of a game that's still going, so the
+    /// screen can ask first.
+    func archivingAffectsGame(_ boardIDs: [UUID]) -> Bool {
+        gameInProgress && boardIDs.contains(where: game.isActive)
+    }
+
     /// Deletes a saved board and its photo.
     func removeBoard(id: UUID) {
         removeBoards(ids: [id])

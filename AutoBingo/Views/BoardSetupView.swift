@@ -6,6 +6,7 @@ import SwiftUI
 enum BoardsRoute: Hashable {
     case board(UUID)
     case group(UUID)
+    case archive
 }
 
 /// Every saved board, split into the ones in play and the ones put aside, plus groups of boards.
@@ -115,6 +116,8 @@ struct BoardSetupView: View {
                     if let index = store.game.groups.firstIndex(where: { $0.id == id }) {
                         GroupEditorView(group: $store.game.groups[index])
                     }
+                case .archive:
+                    ArchivedCardsView()
                 }
             }
             .toolbar {
@@ -378,6 +381,7 @@ struct BoardEditorView: View {
     @Environment(GameStore.self) private var store
     @FocusState private var focusedCell: Cell?
     @State private var confirmingClear = false
+    @State private var confirmingArchive = false
 
     // Scanning
     @State private var isScanning = false
@@ -400,10 +404,21 @@ struct BoardEditorView: View {
                     .font(.title2.weight(.semibold))
                     .textFieldStyle(.roundedBorder)
 
-                Toggle("Playing this board", isOn: Binding(
-                    get: { store.game.isActive(board.id) },
-                    set: { store.game.setActive($0, boardID: board.id) }
-                ))
+                if store.game.isArchived(board.id) {
+                    HStack {
+                        Label("Archived", systemImage: "archivebox").foregroundStyle(.secondary)
+                        Spacer()
+                        Button("Restore card", systemImage: "arrow.uturn.backward") {
+                            withAnimation { store.game.setArchived(false, boardIDs: [board.id]) }
+                        }
+                        .buttonStyle(.bordered)
+                    }
+                } else {
+                    Toggle("Playing this board", isOn: Binding(
+                        get: { store.game.isActive(board.id) },
+                        set: { store.game.setActive($0, boardID: board.id) }
+                    ))
+                }
 
                 scanSection
 
@@ -430,6 +445,13 @@ struct BoardEditorView: View {
                         }
                     }
                     BoardIssueList(board: board, hasUncertainCells: !uncertainCells.isEmpty)
+                }
+
+                if !store.game.isArchived(board.id) {
+                    ArchiveButton(title: "Archive card", name: board.name, boardIDs: [board.id],
+                                  isConfirming: $confirmingArchive)
+                        .buttonStyle(.bordered)
+                        .controlSize(.large)
                 }
             }
             .padding()

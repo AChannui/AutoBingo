@@ -76,6 +76,13 @@ struct HomeView: View {
                 case "play", "keypad": showingPlay = true
                 case "newGame": path = NavigationPath([HomeRoute.newGame])
                 case "cards": path = NavigationPath([HomeRoute.cards])
+                case "archived":
+                    // Sample data only, so saved cards are never put away.
+                    if DemoLaunch.pastGames != nil, let group = game.groups.last {
+                        store.game.setArchived(true, boardIDs: group.boardIDs)
+                    }
+                    path = NavigationPath([HomeRoute.cards])
+                    path.append(BoardsRoute.archive)
                 case "patterns": path = NavigationPath([HomeRoute.patterns])
                 case "pastGames": path = NavigationPath([HomeRoute.pastGames])
                 default: break
@@ -85,7 +92,7 @@ struct HomeView: View {
     }
 
     private var summary: String {
-        let cards = game.boards.count, groups = game.groups.count
+        let cards = game.unarchivedBoards.count, groups = game.unarchivedGroups.count
         return "\(cards) saved card\(cards == 1 ? "" : "s") in \(groups) group\(groups == 1 ? "" : "s")"
     }
 
